@@ -1,0 +1,791 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>奶娃叠叠高</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='55' r='38' fill='%23ffe9c9'/%3E%3Ccircle cx='50' cy='18' r='12' fill='%23ffb7c9'/%3E%3C/svg%3E">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; overflow:hidden; overscroll-behavior:none; }
+  body {
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    background:#bfe7ff; color:#5b4636; touch-action:none; user-select:none; -webkit-user-select:none;
+    position:fixed; inset:0;
+  }
+  #stage { position:absolute; inset:0; }
+  canvas { display:block; width:100%; height:100%; }
+  /* ---------- HUD ---------- */
+  #hud { position:absolute; top:0; left:0; right:0; padding:calc(10px + env(safe-area-inset-top)) 14px 0; pointer-events:none; z-index:5; }
+  #scoreWrap { text-align:center; }
+  #score { font-size:56px; font-weight:800; line-height:1; color:#fff;
+    text-shadow:0 3px 0 rgba(214,140,90,.55), 0 6px 18px rgba(90,140,190,.45); letter-spacing:1px; }
+  #scoreLabel { font-size:13px; font-weight:700; color:#fff; opacity:.95; text-shadow:0 1px 6px rgba(90,140,190,.6); margin-top:2px;}
+  #combo { font-size:17px; font-weight:800; color:#ff7d9c; min-height:22px; margin-top:2px;
+    text-shadow:0 1px 0 #fff, 0 2px 8px rgba(255,255,255,.7); }
+  #best { position:absolute; left:14px; top:calc(14px + env(safe-area-inset-top)); font-size:13px; font-weight:700;
+    color:#7a5c44; background:rgba(255,255,255,.72); padding:5px 10px; border-radius:999px; }
+  #btns { position:absolute; right:12px; top:calc(10px + env(safe-area-inset-top)); display:flex; gap:8px; pointer-events:auto; }
+  .iconBtn { width:42px; height:42px; border:none; border-radius:50%; background:rgba(255,255,255,.85);
+    font-size:19px; cursor:pointer; box-shadow:0 3px 10px rgba(90,120,160,.25); color:#7a5c44;
+    display:flex; align-items:center; justify-content:center; }
+  .iconBtn:active { transform:scale(.93); }
+  /* ---------- Toast ---------- */
+  #toast { position:absolute; left:50%; top:30%; transform:translate(-50%,-50%) scale(.8); z-index:6;
+    font-size:34px; font-weight:900; color:#ff7d9c; white-space:nowrap; pointer-events:none; opacity:0;
+    text-shadow:0 2px 0 #fff, 0 4px 16px rgba(255,160,190,.65); transition:opacity .18s, transform .18s; }
+  #toast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #toast.small { font-size:22px; color:#5b8fd6; }
+  #hint { position:absolute; left:50%; bottom:16%; transform:translateX(-50%); z-index:5; pointer-events:none;
+    font-size:16px; font-weight:700; color:#fff; background:rgba(120,90,60,.38); padding:7px 16px; border-radius:999px;
+    animation:pulse 1.1s ease-in-out infinite; white-space:nowrap; }
+  @keyframes pulse { 0%,100%{opacity:.75; transform:translateX(-50%) scale(1);} 50%{opacity:1; transform:translateX(-50%) scale(1.06);} }
+  /* ---------- Panels ---------- */
+  .panel { position:absolute; left:50%; bottom:calc(26px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    width:min(88vw,380px); background:rgba(255,252,246,.94); border-radius:26px; z-index:8;
+    padding:24px 22px 20px; text-align:center; box-shadow:0 14px 44px rgba(90,110,160,.35);
+    border:3px solid #ffe3ec; }
+  .panel h1 { font-size:36px; font-weight:900; color:#e86a8a; letter-spacing:2px; }
+  .panel h2 { font-size:28px; font-weight:900; color:#e86a8a; }
+  .panel .sub { font-size:16px; font-weight:700; color:#8a6a50; margin:8px 0 4px; }
+  .panel .how { font-size:13.5px; line-height:1.65; color:#9a7c62; margin:8px 0 14px; }
+  .bigBtn { display:block; width:100%; border:none; cursor:pointer; padding:15px 0; border-radius:999px;
+    font-size:20px; font-weight:900; letter-spacing:2px; color:#fff; font-family:inherit;
+    background:linear-gradient(180deg,#ffa4bc,#ff7d9c); box-shadow:0 6px 0 #e05a7e, 0 12px 24px rgba(255,125,156,.45); }
+  .bigBtn:active { transform:translateY(4px); box-shadow:0 2px 0 #e05a7e; }
+  .ghostBtn { display:block; width:100%; border:2px solid #ffd3df; cursor:pointer; padding:12px 0; border-radius:999px;
+    font-size:16px; font-weight:800; color:#e86a8a; background:#fff; margin-top:10px; font-family:inherit; }
+  .ghostBtn:active { transform:scale(.98); }
+  #finalScore { font-size:64px; font-weight:900; color:#f2a65a; line-height:1.1; }
+  #finalInfo { font-size:15px; font-weight:700; color:#8a6a50; margin-bottom:14px; line-height:1.7; }
+  .hidden { display:none !important; }
+  #copied { font-size:13px; color:#7bbf7b; font-weight:700; min-height:18px; margin-top:8px; }
+  #test-results { position:absolute; left:0; top:0; z-index:99; background:#fff; color:#000; font-size:12px;
+    white-space:pre-wrap; max-width:100%; padding:8px; display:none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="best">最高 0 层</div>
+    <div id="scoreWrap">
+      <div id="score">0</div>
+      <div id="scoreLabel">层 · 0 米</div>
+      <div id="combo"></div>
+    </div>
+    <div id="btns">
+      <button class="iconBtn" id="soundBtn" aria-label="音效开关">🔊</button>
+      <button class="iconBtn" id="pauseBtn" aria-label="暂停">⏸</button>
+    </div>
+  </div>
+  <div id="toast"></div>
+  <div id="hint" class="hidden">点一下放下奶粉罐 👇</div>
+
+  <div class="panel" id="startPanel">
+    <h1>奶娃叠叠高</h1>
+    <div class="sub">点一下，帮奶娃叠奶粉罐 🍼</div>
+    <div class="how">罐子来回滑，点屏幕放下<br>悬空的部分会被切掉，完全对齐有奖励<br>叠得越高，滑得越快，你能叠几层？</div>
+    <button class="bigBtn" id="startBtn">开始叠罐</button>
+  </div>
+
+  <div class="panel hidden" id="pausePanel">
+    <h2>休息一下 🧸</h2>
+    <div class="how">奶娃抱着奶瓶等你回来</div>
+    <button class="bigBtn" id="resumeBtn">继续叠</button>
+    <button class="ghostBtn" id="restartBtn1">重新开始</button>
+  </div>
+
+  <div class="panel hidden" id="overPanel">
+    <h2 id="overTitle">哎呀，罐子倒啦</h2>
+    <div id="finalScore">0</div>
+    <div id="finalInfo"></div>
+    <button class="bigBtn" id="againBtn">再叠一次</button>
+    <button class="ghostBtn" id="copyBtn">📋 复制晒分文案</button>
+    <div id="copied"></div>
+  </div>
+  <div id="test-results"></div>
+</div>
+
+<script>
+"use strict";
+/* ============================================================
+   《奶娃叠叠高》一键叠塔样机
+   全部代码绘制 + WebAudio 合成音效，无任何外部资源。
+   角色绘制独立模块：drawNaiwa(ctx, x, y, scale, state, t)
+   ============================================================ */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const $ = id => document.getElementById(id);
+const scoreEl=$('score'), scoreLabelEl=$('scoreLabel'), comboEl=$('combo'), bestEl=$('best');
+const toastEl=$('toast'), hintEl=$('hint');
+
+/* ---------- 常量 ---------- */
+const PERFECT_TOL = 7;          // Perfect 判定容差(px)
+const MIN_KEEP_W  = 3;          // 保留块最小宽度(px)，低于此视为没叠上
+const SPEED_START = 150;        // 初始滑动速度 px/s
+const SPEED_STEP  = 7;          // 每层加速
+const SPEED_MAX   = 430;        // 速度上限 px/s
+const METERS_PER_LAYER = 3;     // 每层折算米数(高度刻度)
+const FLAVORS = [               // 奶粉罐口味配色(原创)
+  { name:'原味', body:'#fff1d4', lid:'#f3d9a4', edge:'#dfba7d', label:'#fffaf0', dot:'#f2a65a' },
+  { name:'草莓', body:'#ffd9e4', lid:'#ffb7c9', edge:'#ef93ad', label:'#fff5f8', dot:'#ff7d9c' },
+  { name:'香蕉', body:'#fff3b0', lid:'#ffe27a', edge:'#e8c95a', label:'#fffdf0', dot:'#f0b429' },
+  { name:'蓝莓', body:'#e2d9fb', lid:'#c4b2f2', edge:'#a58ae0', label:'#f7f3ff', dot:'#8b6fd8' },
+  { name:'抹茶', body:'#d8f0d2', lid:'#aedea4', edge:'#86c47c', label:'#f4fbf2', dot:'#6ab04c' },
+];
+const MILESTONES = { 5:'奶娃够到桌子啦', 10:'奶娃站上小板凳', 15:'和窗外小鸟打招呼', 25:'摸到云朵棉花糖',
+                     35:'奶粉罐比大树高', 50:'叠到彩虹边边啦', 75:'奶娃要摸到月亮了', 100:'云端奶娃王！' };
+
+/* ---------- 状态 ---------- */
+let W=0, H=0, DPR=1;
+let state='ready';              // ready | playing | paused | falling | over
+let layers=[];                  // {x,w,flavor} 自下而上，[0]为底座层
+let moving=null;                // {x,w,dir,flavor}
+let falling=[];                 // 切掉/整罐掉落 {x,y,w,vy,rot,vr,flavor,alpha}
+let particles=[];               // 奶花/爱心/奶泡 {x,y,vx,vy,r,life,maxLife,type}
+let popups=[];                  // 画布浮字 {x,y,text,life,color,size}
+let score=0, combo=0, best=0, newRecord=false;
+let cameraY=0, cameraTarget=0;  // 世界坐标 -> 屏幕: sy = wy + cameraY
+let blockH=36, baseW=240, groundY=0;
+let naiwaState='idle', naiwaTimer=0;   // idle|happy|wobble|cry
+let toastTimer=0, timeNow=0, demoFreeze=false;
+let soundOn=true, audioCtx=null;
+
+try { best = parseInt(localStorage.getItem('naiwa_best')||'0',10)||0; } catch(e){ best=0; }
+try { soundOn = localStorage.getItem('naiwa_sound')!=='0'; } catch(e){}
+$('soundBtn').textContent = soundOn ? '🔊' : '🔇';
+
+/* ---------- 工具 ---------- */
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+function speedFor(layerCount){ return Math.min(SPEED_MAX, SPEED_START + layerCount*SPEED_STEP); }
+function flavorFor(i){ return FLAVORS[i % FLAVORS.length]; }
+
+/* 纯逻辑：放下判定（可单测）
+   prev/cur: {x,w}；返回 {type:'perfect'|'cut'|'miss', x, w, cut:{x,w}|null} */
+function computeDrop(prev, cur){
+  const left  = Math.max(prev.x, cur.x);
+  const right = Math.min(prev.x+prev.w, cur.x+cur.w);
+  const overlap = right-left;
+  if (overlap < MIN_KEEP_W) return { type:'miss', x:cur.x, w:cur.w, cut:null };
+  if (Math.abs(cur.x-prev.x) <= PERFECT_TOL) return { type:'perfect', x:prev.x, w:prev.w, cut:null };
+  let cut=null;
+  if (cur.x < left)       cut={ x:cur.x, w:left-cur.x };
+  else if (cur.x+cur.w > right) cut={ x:right, w:cur.x+cur.w-right };
+  return { type:'cut', x:left, w:overlap, cut:cut };
+}
+
+/* ---------- 布局 ---------- */
+function resize(){
+  DPR = clamp(window.devicePixelRatio||1, 1, 3);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W*DPR); canvas.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  blockH = clamp(Math.round(W*0.095), 28, 42);
+  baseW  = clamp(Math.round(W*0.62), 150, 300);
+  groundY = H - clamp(H*0.13, 84, 130);
+  if (state==='ready' && layers.length===0) resetWorld();
+  updateCameraTarget(true);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', ()=>setTimeout(resize,60));
+
+function topLayer(){ return layers[layers.length-1]; }
+function layerWorldY(i){ return groundY - (i+1)*blockH; }        // 第 i 层顶面世界Y
+function movingWorldY(){ return groundY - (layers.length+1)*blockH; }
+function updateCameraTarget(snap){
+  const topScreenY = movingWorldY() + cameraY;
+  const want = H*0.42;
+  cameraTarget = Math.max(0, want - movingWorldY());
+  if (snap) cameraY = cameraTarget;
+}
+
+/* ---------- 游戏流程 ---------- */
+function resetWorld(){
+  layers=[{ x:(W-baseW)/2, w:baseW, flavor:0 }];
+  score=0; combo=0; falling=[]; particles=[]; popups=[]; newRecord=false;
+  cameraY=0; cameraTarget=0; naiwaState='idle'; naiwaTimer=0;
+  spawnMoving(1);
+  updateHUD();
+}
+function spawnMoving(dir){
+  const prev=topLayer();
+  const w=prev.w;
+  moving={ x: dir>0 ? 6 : Math.max(6, W-6-w), w:w, dir:dir, flavor:layers.length % FLAVORS.length };
+  updateCameraTarget(false);
+}
+function startGame(){
+  resetWorld();
+  state='playing';
+  $('startPanel').classList.add('hidden');
+  $('overPanel').classList.add('hidden');
+  $('pausePanel').classList.add('hidden');
+  hintEl.classList.remove('hidden');
+  initAudio();
+}
+function pauseGame(){
+  if (state!=='playing' && state!=='falling') return;
+  state='paused'; $('pausePanel').classList.remove('hidden');
+}
+function resumeGame(){
+  if (state!=='paused') return;
+  state = falling.length && !moving ? 'falling' : 'playing';
+  $('pausePanel').classList.add('hidden');
+}
+function gameOver(){
+  state='over'; moving=null;
+  naiwaState='cry'; naiwaTimer=9999;
+  sfxOver();
+  if (score>best){ best=score; newRecord=true;
+    try{ localStorage.setItem('naiwa_best', String(best)); }catch(e){} }
+  $('overTitle').textContent = score>=25 ? '奶娃哭哭，但叠得好高！' : '哎呀，罐子倒啦';
+  $('finalScore').textContent = score + ' 层';
+  $('finalInfo').innerHTML =
+    '高度 ' + (score*METERS_PER_LAYER) + ' 米' +
+    (newRecord ? ' · 🎉 新纪录！' : ' · 最高纪录 ' + best + ' 层') +
+    '<br>' + praiseFor(score);
+  $('copied').textContent='';
+  $('overPanel').classList.remove('hidden');
+  hintEl.classList.add('hidden');
+  updateHUD();
+}
+function praiseFor(s){
+  if (s>=50) return '云端奶娃王，非你莫属 👑';
+  if (s>=25) return '摸到云朵棉花糖啦，奶娃超开心 ☁️';
+  if (s>=15) return '叠得稳稳的，奶娃给你鼓掌 👏';
+  if (s>=8)  return '不错不错，再来一次冲更高 🍼';
+  if (s>=1)  return '奶娃说：下次一定叠更高 💪';
+  return '第一罐要看准了再点哦 👀';
+}
+function dropBlock(){
+  if (state!=='playing' || !moving) return;
+  hintEl.classList.add('hidden');
+  const prev=topLayer();
+  const res=computeDrop(prev, moving);
+  const wy=movingWorldY();
+  if (res.type==='miss'){
+    falling.push({ x:moving.x, y:wy, w:moving.w, vy:0, rot:0, vr:(moving.x<prev.x?-1:1)*1.6,
+                   flavor:moving.flavor, alpha:1, whole:true });
+    splashMilk(moving.x+moving.w/2, wy+blockH, 16);
+    moving=null; state='falling'; combo=0;
+    naiwaState='wobble'; naiwaTimer=0.7;
+    sfxMiss();
+    setTimeout(()=>{ if(state==='falling') gameOver(); }, 950);
+    updateHUD(); return;
+  }
+  if (res.type==='perfect'){
+    combo++;
+    // Perfect 连击加宽奖励：越连越宽，封顶底座宽
+    const bonus=Math.min(4+combo*2, 14);
+    const nw=Math.min(baseW, res.w+bonus);
+    const nx=clamp(res.x-(nw-res.w)/2, 4, W-4-nw);
+    layers.push({ x:nx, w:nw, flavor:moving.flavor });
+    score++; naiwaState='happy'; naiwaTimer=1.1;
+    spawnHearts(); spawnBubbles(nx+nw/2, wy);
+    showToast(combo>=2 ? '喝饱啦！连击×'+combo : '喝饱啦！Perfect');
+    sfxPerfect(combo);
+  } else {
+    combo=0;
+    layers.push({ x:res.x, w:res.w, flavor:moving.flavor });
+    score++;
+    if (res.cut && res.cut.w>1){
+      falling.push({ x:res.cut.x, y:wy, w:res.cut.w, vy:0, rot:0,
+                     vr:(res.cut.x<res.x?-1:1)*2.2, flavor:moving.flavor, alpha:1 });
+      splashMilk(res.cut.x+res.cut.w/2, wy+blockH*0.6, 12);   // 切口洒奶花
+    }
+    naiwaState='wobble'; naiwaTimer=0.55;
+    sfxPlace();
+  }
+  const ms=MILESTONES[score];
+  if (ms) setTimeout(()=>showToast(ms, true), res.type==='perfect'?650:60);
+  spawnMoving(score%2===0 ? 1 : -1);
+  updateHUD();
+}
+function updateHUD(){
+  scoreEl.textContent=score;
+  scoreLabelEl.textContent='层 · '+(score*METERS_PER_LAYER)+' 米';
+  comboEl.textContent=combo>=2 ? '🍼 Perfect 连击 ×'+combo : '';
+  bestEl.textContent='最高 '+Math.max(best,score)+' 层';
+}
+function showToast(text, small){
+  toastEl.textContent=text;
+  toastEl.className='show'+(small?' small':'');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{ toastEl.className=''; }, small?1500:850);
+}
+
+/* ---------- 粒子 ---------- */
+function splashMilk(x,y,n){
+  for(let i=0;i<n;i++) particles.push({ type:'milk', x:x, y:y,
+    vx:(Math.random()-0.5)*260, vy:-Math.random()*220-30,
+    r:2+Math.random()*4.5, life:0, maxLife:0.55+Math.random()*0.4 });
+}
+function spawnHearts(){
+  const p=naiwaPos();
+  for(let i=0;i<7;i++) particles.push({ type:'heart',
+    x:p.x+(Math.random()-0.5)*56, y:p.y-58-Math.random()*16,
+    vx:(Math.random()-0.5)*36, vy:-46-Math.random()*40,
+    r:6+Math.random()*6, life:0, maxLife:1.1+Math.random()*0.5 });
+}
+function spawnBubbles(x,y){
+  for(let i=0;i<10;i++) particles.push({ type:'bubble',
+    x:x+(Math.random()-0.5)*70, y:y+4,
+    vx:(Math.random()-0.5)*30, vy:-30-Math.random()*46,
+    r:3+Math.random()*6, life:0, maxLife:0.8+Math.random()*0.5 });
+}
+
+/* ---------- 音效（WebAudio 合成，无音频文件） ---------- */
+function initAudio(){
+  if (audioCtx) { if (audioCtx.state==='suspended') audioCtx.resume().catch(()=>{}); return; }
+  try { audioCtx=new (window.AudioContext||window.webkitAudioContext)(); } catch(e){ audioCtx=null; }
+}
+function tone(freq, dur, type, vol, delay, slideTo){
+  if (!soundOn || !audioCtx) return;
+  try{
+    const t0=audioCtx.currentTime+(delay||0);
+    const o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||'sine'; o.frequency.setValueAtTime(freq,t0);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    g.gain.setValueAtTime(vol||0.16,t0);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0+dur+0.02);
+  }catch(e){}
+}
+function sfxPlace(){ tone(210,0.13,'sine',0.22,0,95); tone(660,0.06,'triangle',0.06,0.01); }
+function sfxPerfect(comboN){
+  const base=620+Math.min(comboN,8)*55;
+  tone(base,0.12,'sine',0.16,0); tone(base*1.25,0.12,'sine',0.16,0.07);
+  tone(base*1.5,0.2,'sine',0.18,0.14);
+}
+function sfxMiss(){ tone(320,0.4,'sine',0.16,0,110); }
+function sfxOver(){ tone(523,0.18,'triangle',0.15,0); tone(440,0.18,'triangle',0.15,0.16);
+                    tone(349,0.32,'triangle',0.15,0.32); }
+
+/* ============================================================
+   奶娃角色（原创，Canvas 代码绘制，独立模块）
+   drawNaiwa(ctx, x, y, s, state, t)
+   x,y = 角色中心底边（脚底中点）；s = 缩放（1 ≈ 高112px）
+   state: idle 待机 / happy 喝奶开心 / wobble 晃一晃 / cry 哭哭
+   ============================================================ */
+function naiwaPos(){ return { x:58, y:196 }; }   // 左上云朵指挥位（屏幕坐标）
+function drawNaiwa(c, x, y, s, st, t){
+  c.save(); c.translate(x,y); c.scale(s,s);
+  let bob=Math.sin(t*2.2)*2.2, tilt=0, squash=1;
+  if (st==='wobble'){ tilt=Math.sin(t*26)*0.13; bob=0; }
+  if (st==='happy'){ bob=-Math.abs(Math.sin(t*7))*6; squash=1+Math.sin(t*14)*0.03; }
+  if (st==='cry'){ bob=Math.sin(t*9)*1.6; tilt=Math.sin(t*9)*0.04; }
+  c.translate(0,bob); c.rotate(tilt); c.scale(2-squash>1.06?1:1/Math.sqrt(squash), squash);
+
+  const skin='#ffe9c9', skinEdge='#eec39a', pink='#ffb7c9', deepPink='#ff8fab';
+  // 小脚丫
+  c.fillStyle='#fff';
+  ellipse(c,-17,-4,13,8); ellipse(c,17,-4,13,8);
+  c.strokeStyle='#e8d8c8'; c.lineWidth=2;
+  ellipseStroke(c,-17,-4,13,8); ellipseStroke(c,17,-4,13,8);
+  // 连体衣身体
+  c.fillStyle='#b8ead9';
+  roundRect(c,-30,-52,60,52,22); c.fill();
+  c.strokeStyle='#8fd3ba'; c.lineWidth=2.5; roundRect(c,-30,-52,60,52,22); c.stroke();
+  // 口水巾（三角围兜）
+  c.fillStyle='#fff5f8';
+  c.beginPath(); c.moveTo(-24,-52); c.quadraticCurveTo(0,-40,24,-52);
+  c.quadraticCurveTo(14,-26,0,-22); c.quadraticCurveTo(-14,-26,-24,-52); c.closePath(); c.fill();
+  c.strokeStyle=pink; c.lineWidth=2.5; c.stroke();
+  drawBottleIcon(c,0,-38,0.62,deepPink);
+  // 胳膊
+  c.strokeStyle=skin; c.lineCap='round'; c.lineWidth=13;
+  c.beginPath();
+  if (st==='happy'){ c.moveTo(-26,-44); c.quadraticCurveTo(-40,-58,-30,-72); }       // 左手举高
+  else if (st==='cry'){ c.moveTo(-26,-44); c.quadraticCurveTo(-38,-34,-34,-20); }
+  else { const sw=Math.sin(t*2.2)*3; c.moveTo(-26,-44); c.quadraticCurveTo(-40,-36+sw,-36,-24+sw); }
+  c.stroke();
+  c.beginPath();
+  if (st==='happy'){ c.moveTo(26,-44); c.quadraticCurveTo(38,-56,20,-64); }          // 右手抱奶瓶到嘴边
+  else if (st==='cry'){ c.moveTo(26,-44); c.quadraticCurveTo(38,-34,34,-20); }
+  else { const sw=Math.sin(t*2.2+1)*3; c.moveTo(26,-44); c.quadraticCurveTo(40,-36+sw,36,-24+sw); }
+  c.stroke();
+  // 圆脸
+  c.fillStyle=skin; c.beginPath(); c.arc(0,-78,36,0,Math.PI*2); c.fill();
+  c.strokeStyle=skinEdge; c.lineWidth=2.5; c.stroke();
+  // 耳朵
+  c.fillStyle=skin;
+  c.beginPath(); c.arc(-35,-76,8,0,Math.PI*2); c.fill(); c.stroke();
+  c.beginPath(); c.arc(35,-76,8,0,Math.PI*2); c.fill(); c.stroke();
+  // 奶嘴帽：奶白帽身 + 粉色奶嘴
+  c.fillStyle='#fffaf0';
+  c.beginPath(); c.arc(0,-92,34,Math.PI*1.02,Math.PI*1.98); c.quadraticCurveTo(0,-104,-34,-92); c.closePath(); c.fill();
+  c.strokeStyle='#ecd9b8'; c.lineWidth=2.5; c.stroke();
+  c.fillStyle=pink;  // 帽檐
+  roundRect(c,-36,-98,72,11,5.5); c.fill();
+  c.strokeStyle=deepPink; c.lineWidth=2; roundRect(c,-36,-98,72,11,5.5); c.stroke();
+  c.fillStyle=deepPink;  // 奶嘴
+  c.beginPath(); c.moveTo(-8,-112); c.quadraticCurveTo(-8,-128,0,-130);
+  c.quadraticCurveTo(8,-128,8,-112); c.closePath(); c.fill();
+  c.fillStyle='rgba(255,255,255,.55)';
+  c.beginPath(); c.ellipse(-3,-120,2.6,5,-0.25,0,Math.PI*2); c.fill();
+  // 腮红
+  c.fillStyle='rgba(255,150,175,.65)';
+  ellipse(c,-21,-68,8.5,5.5); ellipse(c,21,-68,8.5,5.5);
+  // 眼睛与嘴
+  c.strokeStyle='#5b4636'; c.fillStyle='#5b4636'; c.lineWidth=3; c.lineCap='round';
+  if (st==='happy'){  // 眯眯笑眼 + 喝奶
+    c.beginPath(); c.arc(-13,-80,6,Math.PI*1.08,Math.PI*1.92); c.stroke();
+    c.beginPath(); c.arc(13,-80,6,Math.PI*1.08,Math.PI*1.92); c.stroke();
+  } else if (st==='cry'){  // 闭眼哭哭
+    c.beginPath(); c.arc(-13,-76,6,Math.PI*0.12,Math.PI*0.88); c.stroke();
+    c.beginPath(); c.arc(13,-76,6,Math.PI*0.12,Math.PI*0.88); c.stroke();
+    // 眼泪
+    c.fillStyle='#8ecdf5';
+    const dy=(t*46)%22;
+    droplet(c,-22,-70+dy,4.5); droplet(c,22,-70+((dy+11)%22),4.5);
+    c.fillStyle='#5b4636';
+  } else {
+    ellipse(c,-13,-79,3.6,5); ellipse(c,13,-79,3.6,5);
+    c.fillStyle='#fff'; ellipse(c,-14,-81,1.4,1.8); ellipse(c,12,-81,1.4,1.8);
+    c.fillStyle='#5b4636';
+  }
+  if (st==='happy'){
+    drawBottleIcon(c,13,-58,1.05,deepPink,-0.7);   // 抱着奶瓶喝
+  } else if (st==='cry'){
+    c.beginPath(); c.arc(0,-56,7,Math.PI*1.15,Math.PI*1.85); c.stroke();  // 瘪嘴
+  } else {
+    c.beginPath(); c.arc(0,-66,6.5,Math.PI*0.15,Math.PI*0.85); c.stroke(); // 微笑
+    c.fillStyle='#ff9eb5'; ellipse(c,0,-61.5,3.4,2.2);                      // 小舌头
+  }
+  c.restore();
+  // 游戏结束：奶瓶倒在旁边洒奶
+  if (st==='cry'){
+    c.save(); c.translate(x+52*s, y-8*s); c.rotate(1.9); c.scale(s,s);
+    drawBottleIcon(c,0,0,1.15,deepPink);
+    c.restore();
+    c.fillStyle='rgba(255,255,255,.9)';
+    ellipse(c,x+66*s,y-2*s,15*s,4.5*s); ellipse(c,x+84*s,y-1*s,8*s,3*s);
+  }
+}
+function ellipse(c,x,y,rx,ry){ c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2); c.fill(); }
+function ellipseStroke(c,x,y,rx,ry){ c.beginPath(); c.ellipse(x,y,rx,ry,0,0,Math.PI*2); c.stroke(); }
+function roundRect(c,x,y,w,h,r){
+  r=Math.min(r,w/2,h/2);
+  c.beginPath();
+  c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath();
+}
+function droplet(c,x,y,r){
+  c.beginPath(); c.moveTo(x,y-r*1.5);
+  c.quadraticCurveTo(x+r,y,x,y+r); c.quadraticCurveTo(x-r,y,x,y-r*1.5); c.fill();
+}
+function drawBottleIcon(c,x,y,s,color,rot){
+  c.save(); c.translate(x,y); if(rot)c.rotate(rot); c.scale(s,s);
+  c.fillStyle='rgba(255,255,255,.95)';
+  roundRect(c,-7,-4,14,17,4); c.fill();
+  c.strokeStyle='#d9c6ae'; c.lineWidth=1.6; roundRect(c,-7,-4,14,17,4); c.stroke();
+  c.fillStyle='#ffe9c9'; roundRect(c,-7,3,14,10,4); c.fill();      // 奶液
+  c.fillStyle=color||'#ff8fab';
+  roundRect(c,-5.5,-9,11,6,2.5); c.fill();                          // 瓶盖
+  c.beginPath(); c.moveTo(-3,-9); c.quadraticCurveTo(-3,-16,0,-16.5);
+  c.quadraticCurveTo(3,-16,3,-9); c.closePath(); c.fill();          // 奶嘴
+  c.strokeStyle='rgba(180,150,120,.8)'; c.lineWidth=1.2;           // 刻度
+  c.beginPath(); c.moveTo(2.5,1); c.lineTo(5.5,1); c.moveTo(2.5,5); c.lineTo(5.5,5);
+  c.moveTo(2.5,9); c.lineTo(5.5,9); c.stroke();
+  c.restore();
+}
+
+/* ---------- 绘制 ---------- */
+const clouds=[];
+for(let i=0;i<16;i++) clouds.push({ x:Math.random(), y:Math.random()*1.6, s:0.55+Math.random()*0.95, v:2+Math.random()*5 });
+function drawCloud(c,x,y,s,alpha){
+  c.save(); c.translate(x,y); c.scale(s,s); c.globalAlpha=alpha;
+  c.fillStyle='#ffffff';
+  ellipse(c,0,0,34,17); ellipse(c,-24,5,23,13); ellipse(c,24,5,25,14); ellipse(c,-4,-11,24,15);
+  c.restore();
+}
+function skyColors(){
+  const t=clamp(score/60,0,1);   // 越高天越深，带一点晚霞粉
+  const top=[lerp(126,86,t), lerp(199,140,t), lerp(245,225,t)];
+  const mid=[lerp(191,255,t*0.55), lerp(231,196,t*0.55), lerp(255,214,t*0.55)];
+  const bot=[255, lerp(243,228,t), lerp(214,205,t)];
+  const f=a=>'rgb('+a.map(v=>Math.round(v)).join(',')+')';
+  return [f(top),f(mid),f(bot)];
+}
+function drawCan(c,x,y,w,h,flavorIdx,alpha){
+  const f=flavorFor(flavorIdx);
+  c.save(); if(alpha!==undefined)c.globalAlpha=alpha;
+  const r=Math.min(9,h*0.28,w*0.18);
+  // 罐身
+  c.fillStyle=f.body; roundRect(c,x,y,w,h,r); c.fill();
+  c.strokeStyle=f.edge; c.lineWidth=2; roundRect(c,x,y,w,h,r); c.stroke();
+  // 罐盖
+  const lidH=Math.min(9,h*0.26);
+  c.fillStyle=f.lid; roundRect(c,x+1.5,y+1.5,w-3,lidH,r*0.8); c.fill();
+  c.strokeStyle='rgba(255,255,255,.75)'; c.lineWidth=1.6;
+  c.beginPath(); c.moveTo(x+5,y+lidH+3.5); c.lineTo(x+w-5,y+lidH+3.5); c.stroke();
+  // 标签（够宽才画，避免窄罐挤成一团）
+  if (w>=52){
+    const lw=Math.min(w*0.52,86), lh=h-lidH-9;
+    const lx=x+(w-lw)/2, ly=y+lidH+5;
+    c.fillStyle=f.label; roundRect(c,lx,ly,lw,lh,7); c.fill();
+    c.strokeStyle=f.edge; c.lineWidth=1.4; roundRect(c,lx,ly,lw,lh,7); c.stroke();
+    drawBottleIcon(c,x+w/2-13,ly+lh/2+2,Math.min(0.78,lh/30),f.dot);
+    c.fillStyle='#8a6a50'; c.font='800 '+Math.round(clamp(lh*0.52,10,15))+'px "PingFang SC","Microsoft YaHei",sans-serif';
+    c.textAlign='left'; c.textBaseline='middle';
+    c.fillText(f.name, x+w/2+1, ly+lh/2+1);
+  } else if (w>=26){
+    c.fillStyle=f.dot; ellipse(c,x+w/2,y+h*0.64,Math.min(7,w*0.2),Math.min(7,h*0.2));
+  }
+  // 高光
+  c.fillStyle='rgba(255,255,255,.4)';
+  roundRect(c,x+4,y+lidH+4,Math.max(3,w*0.07),h-lidH-9,3); c.fill();
+  c.restore();
+}
+function render(){
+  const sc=skyColors();
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,sc[0]); g.addColorStop(0.55,sc[1]); g.addColorStop(1,sc[2]);
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  // 太阳
+  ctx.save(); ctx.globalAlpha=0.9;
+  const sunG=ctx.createRadialGradient(W-64,86,6,W-64,86,58);
+  sunG.addColorStop(0,'rgba(255,246,200,1)'); sunG.addColorStop(0.45,'rgba(255,230,160,.85)');
+  sunG.addColorStop(1,'rgba(255,230,160,0)');
+  ctx.fillStyle=sunG; ctx.beginPath(); ctx.arc(W-64,86,58,0,Math.PI*2); ctx.fill();
+  ctx.restore();
+  // 云（视差）
+  for(const cl of clouds){
+    const cx=((cl.x*W + timeNow*cl.v) % (W+180))-90;
+    const cy=((cl.y*H + cameraY*0.35) % (H+140))-70;
+    drawCloud(ctx,cx,cy,cl.s,0.75);
+  }
+  // 高度刻度（右）
+  ctx.save();
+  ctx.font='700 11px "PingFang SC","Microsoft YaHei",sans-serif';
+  ctx.textAlign='right'; ctx.textBaseline='middle';
+  const maxMark=Math.ceil((cameraY+H)/blockH)+2;
+  for(let i=5;i<=maxMark;i+=5){
+    const sy=groundY-i*blockH+cameraY;
+    if (sy<-20||sy>H+20) continue;
+    ctx.strokeStyle='rgba(255,255,255,.65)'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(W-34,sy); ctx.lineTo(W-14,sy); ctx.stroke();
+    ctx.fillStyle='rgba(90,110,150,.85)';
+    ctx.fillText((i*METERS_PER_LAYER)+'米', W-38, sy);
+  }
+  ctx.restore();
+  // 地面云朵底座
+  const gy=groundY+cameraY;
+  if (gy<H+90){
+    drawCloud(ctx,W/2-90,gy+26,1.7,0.95); drawCloud(ctx,W/2+95,gy+30,1.55,0.95);
+    drawCloud(ctx,W/2,gy+38,2.0,0.98);
+  }
+  // 塔身（只画可见层）
+  for(let i=0;i<layers.length;i++){
+    const sy=layerWorldY(i)+cameraY;
+    if (sy>H+blockH||sy<-blockH*2) continue;
+    const L=layers[i];
+    ctx.fillStyle='rgba(120,90,60,.14)';
+    roundRect(ctx,L.x+3,sy+4,L.w,blockH,9); ctx.fill();
+    drawCan(ctx,L.x,sy,L.w,blockH,L.flavor);
+  }
+  // 对齐参考虚线（帮玩家看准，不喧宾夺主）
+  if (state==='playing' && moving){
+    const prev=topLayer(), py=layerWorldY(layers.length-1)+cameraY;
+    ctx.save(); ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=1.6; ctx.setLineDash([5,6]);
+    ctx.beginPath();
+    ctx.moveTo(prev.x,py-blockH-4); ctx.lineTo(prev.x,py);
+    ctx.moveTo(prev.x+prev.w,py-blockH-4); ctx.lineTo(prev.x+prev.w,py);
+    ctx.stroke(); ctx.restore();
+  }
+  // 移动罐
+  if (moving && (state==='playing'||state==='paused'||state==='ready')){
+    const my=movingWorldY()+cameraY;
+    ctx.fillStyle='rgba(120,90,60,.16)';
+    roundRect(ctx,moving.x+3,my+5,moving.w,blockH,9); ctx.fill();
+    drawCan(ctx,moving.x,my,moving.w,blockH,moving.flavor);
+  }
+  // 掉落块
+  for(const f of falling){
+    ctx.save(); ctx.translate(f.x+f.w/2, f.y+cameraY+blockH/2); ctx.rotate(f.rot);
+    drawCan(ctx,-f.w/2,-blockH/2,f.w,blockH,f.flavor,clamp(f.alpha,0,1));
+    ctx.restore();
+  }
+  // 粒子
+  for(const p of particles){
+    const a=1-p.life/p.maxLife;
+    if (p.type==='milk'){ ctx.fillStyle='rgba(255,255,255,'+(0.95*a)+')'; ellipse(ctx,p.x,p.y+cameraY,p.r,p.r*0.85); }
+    else if (p.type==='bubble'){
+      ctx.strokeStyle='rgba(255,255,255,'+(0.85*a)+')'; ctx.lineWidth=1.6;
+      ctx.beginPath(); ctx.arc(p.x,p.y+cameraY,p.r,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,'+(0.5*a)+')'; ellipse(ctx,p.x-p.r*0.35,p.y+cameraY-p.r*0.35,p.r*0.28,p.r*0.28);
+    } else if (p.type==='heart'){
+      ctx.save(); ctx.translate(p.x,p.y); ctx.scale(p.r/10,p.r/10);
+      ctx.fillStyle='rgba(255,125,156,'+(0.92*a)+')';
+      ctx.beginPath(); ctx.moveTo(0,7);
+      ctx.bezierCurveTo(-11,-2,-6,-11,0,-5); ctx.bezierCurveTo(6,-11,11,-2,0,7); ctx.fill();
+      ctx.restore();
+    }
+  }
+  // 奶娃指挥位（云朵上）
+  const np=naiwaPos();
+  drawCloud(ctx,np.x,np.y+8,1.05,0.95);
+  drawNaiwa(ctx,np.x,np.y,0.82,naiwaState,timeNow);
+}
+
+/* ---------- 主循环 ---------- */
+let lastTs=0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  const dt=clamp((ts-lastTs)/1000||0,0,0.033); lastTs=ts;
+  step(dt);
+  render();
+}
+function step(dt){
+  if (state==='paused') return;
+  timeNow+=dt;
+  if (naiwaTimer>0 && naiwaTimer<9000){ naiwaTimer-=dt; if(naiwaTimer<=0) naiwaState='idle'; }
+  // 相机平滑跟随
+  updateCameraTarget(false);
+  cameraY += (cameraTarget-cameraY)*Math.min(1,dt*5.5);
+  if (Math.abs(cameraTarget-cameraY)<0.4) cameraY=cameraTarget;
+  // 移动罐
+  if (state==='playing' && moving && !demoFreeze){
+    moving.x += moving.dir*speedFor(score)*dt;
+    const minX=4, maxX=Math.max(minX,W-4-moving.w);
+    if (moving.x<=minX){ moving.x=minX; moving.dir=1; }
+    if (moving.x>=maxX){ moving.x=maxX; moving.dir=-1; }
+  }
+  // 掉落物理
+  for(const f of falling){
+    f.vy+=1500*dt; f.y+=f.vy*dt; f.rot+=f.vr*dt;
+    if (f.y+cameraY>H-70) f.alpha-=dt*2.4;
+  }
+  falling=falling.filter(f=>f.alpha>0 && f.y+cameraY<H+160);
+  // 粒子
+  for(const p of particles){
+    p.life+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
+    if (p.type==='milk') p.vy+=900*dt;
+    if (p.type==='heart') p.x+=Math.sin(timeNow*5+p.r)*14*dt;
+  }
+  particles=particles.filter(p=>p.life<p.maxLife);
+}
+
+/* ---------- 输入 ---------- */
+function pressAction(){
+  initAudio();
+  if (state==='ready'){ startGame(); return; }
+  if (state==='playing'){ dropBlock(); }
+}
+document.getElementById('stage').addEventListener('pointerdown', e=>{
+  if (e.target.closest('button')||e.target.closest('.panel')) return;
+  e.preventDefault(); pressAction();
+});
+document.addEventListener('touchmove', e=>e.preventDefault(), { passive:false });
+document.addEventListener('dblclick', e=>e.preventDefault());
+document.addEventListener('gesturestart', e=>e.preventDefault());
+window.addEventListener('keydown', e=>{
+  if (e.code==='Space'||e.code==='ArrowDown'){ e.preventDefault(); if(!e.repeat) pressAction(); }
+  else if (e.code==='KeyP'||e.code==='Escape'){ state==='paused'?resumeGame():pauseGame(); }
+  else if (e.code==='KeyR'){ if(state==='over'||state==='paused') startGame(); }
+});
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) pauseGame(); });
+$('startBtn').addEventListener('click', startGame);
+$('againBtn').addEventListener('click', startGame);
+$('restartBtn1').addEventListener('click', startGame);
+$('resumeBtn').addEventListener('click', resumeGame);
+$('pauseBtn').addEventListener('click', e=>{ e.stopPropagation(); state==='paused'?resumeGame():pauseGame(); });
+$('soundBtn').addEventListener('click', e=>{
+  e.stopPropagation(); soundOn=!soundOn;
+  $('soundBtn').textContent=soundOn?'🔊':'🔇';
+  try{ localStorage.setItem('naiwa_sound', soundOn?'1':'0'); }catch(err){}
+  if (soundOn){ initAudio(); sfxPerfect(1); }
+});
+$('copyBtn').addEventListener('click', async ()=>{
+  const text='我帮奶娃叠了'+score+'层奶粉罐（'+(score*METERS_PER_LAYER)+'米高）🍼 你能超过我吗？——《奶娃叠叠高》';
+  let ok=false;
+  try{ await navigator.clipboard.writeText(text); ok=true; }catch(e){
+    try{
+      const ta=document.createElement('textarea'); ta.value=text;
+      ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      ok=document.execCommand('copy'); document.body.removeChild(ta);
+    }catch(e2){ ok=false; }
+  }
+  $('copied').textContent= ok ? '已复制，去粘贴晒一晒吧 ✓' : text;
+});
+
+/* ---------- 启动 ---------- */
+resize(); resetWorld(); updateHUD();
+requestAnimationFrame(frame);
+
+/* ---------- 测试钩子（不影响正常游玩） ---------- */
+window.__game={ get state(){return state;}, get score(){return score;}, get combo(){return combo;},
+  get layers(){return layers;}, get moving(){return moving;},
+  start:startGame, drop:dropBlock, pause:pauseGame, resume:resumeGame, step:step,
+  computeDrop:computeDrop, speedFor:speedFor,
+  setMovingX:x=>{ if(moving)moving.x=x; } };
+
+const params=new URLSearchParams(location.search);
+if (params.get('demo')==='1'){
+  // 演示局面：预叠12层、移动罐悬停、奶娃开心冒爱心（供截图验收）
+  startGame(); hintEl.classList.add('hidden');
+  let x=(W-baseW)/2, w=baseW;
+  layers=[{x:x,w:w,flavor:0}];
+  const cuts=[0,-14,10,-8,16,-20,6,-6,12,-16,8,-4];
+  for(let i=1;i<=12;i++){
+    const dx=cuts[i-1];
+    if (dx>0){ x=x+dx; w=w-dx; } else if (dx<0){ w=w+dx; }
+    layers.push({x:x,w:w,flavor:i%FLAVORS.length});
+  }
+  score=12; combo=2; updateHUD();
+  spawnMoving(1); moving.x=clamp(x+34,4,W-4-moving.w);
+  cameraY=cameraTarget; demoFreeze=true;
+  naiwaState='happy'; naiwaTimer=9999; spawnHearts();
+  showToast('喝饱啦！连击×2');
+}
+if (params.get('autotest')==='1'){
+  const out=[]; const errors=[];
+  window.addEventListener('error',e=>errors.push(String(e.message||e.error)));
+  const eq=(name,cond,extra)=>out.push((cond?'PASS':'FAIL')+' '+name+(extra?' :: '+extra:''));
+  try{
+    // 纯逻辑边界
+    let r=computeDrop({x:100,w:200},{x:400,w:200});
+    eq('完全错过判miss', r.type==='miss');
+    r=computeDrop({x:100,w:200},{x:296,w:200});
+    eq('边缘重叠保留窄块', r.type==='cut'&&r.x===296&&r.w===4, JSON.stringify(r));
+    r=computeDrop({x:100,w:200},{x:104,w:200});
+    eq('容差内Perfect', r.type==='perfect'&&r.x===100);
+    r=computeDrop({x:100,w:200},{x:60,w:200});
+    eq('左侧切块', r.type==='cut'&&r.x===100&&r.w===160&&r.cut.w===40, JSON.stringify(r));
+    r=computeDrop({x:100,w:200},{x:298.5,w:200});
+    eq('重叠<最小宽判miss', r.type==='miss');
+    eq('速度上限', speedFor(10000)===SPEED_MAX && speedFor(0)===SPEED_START);
+    // 实机流程
+    startGame();
+    eq('开始后playing', state==='playing'&&score===0);
+    const prev=topLayer(); moving.x=prev.x; dropBlock();
+    eq('对齐放下=Perfect且得分', score===1&&combo===1&&layers.length===2,'score='+score+' combo='+combo);
+    const wBefore=topLayer().w; moving.x=topLayer().x+40; dropBlock();
+    eq('错位放下切窄', score===2&&topLayer().w<wBefore&&combo===0,'w '+wBefore+'->'+topLayer().w);
+    pauseGame(); const mx=moving.x; step(0.5);
+    eq('暂停冻结', state==='paused'&&moving.x===mx);
+    resumeGame(); eq('继续恢复', state==='playing');
+    moving.x=W+50; dropBlock();
+    eq('整罐错过进入falling', state==='falling');
+    for(let i=0;i<80;i++) step(0.033);
+    eq('掉落动画推进无异常', falling.length>=0);
+    gameOver();
+    eq('结算界面', state==='over'&&!$('overPanel').classList.contains('hidden'));
+    startGame();
+    eq('重开重置', state==='playing'&&score===0&&layers.length===1);
+    // 宽度下限：Perfect加宽不超底座
+    for(let i=0;i<30;i++){ moving.x=topLayer().x; dropBlock(); }
+    eq('连击加宽封顶底座宽', topLayer().w<=baseW&&score===32,'w='+topLayer().w+' baseW='+baseW+' score='+score);
+  }catch(e){ out.push('FAIL 异常 :: '+(e&&e.stack||e)); }
+  eq('控制台零错误', errors.length===0, errors.join(' | '));
+  const fails=out.filter(l=>l.startsWith('FAIL')).length;
+  const el=$('test-results'); el.style.display='block';
+  el.textContent='AUTOTEST '+(fails===0?'ALL PASS':'FAILURES='+fails)+'\n'+out.join('\n');
+  document.title='AUTOTEST '+(fails===0?'ALL PASS':'FAIL');
+}
+</script>
+</body>
+</html>
