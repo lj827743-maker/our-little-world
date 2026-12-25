@@ -305,8 +305,8 @@ function dropBlock(){
     const nx=clamp(res.x-(nw-res.w)/2, 4, W-4-nw);
     layers.push({ x:nx, w:nw, flavor:moving.flavor });
     score++; naiwaState='happy'; naiwaTimer=1.1;
-    spawnHearts(); spawnBubbles(nx+nw/2, wy);
-    showToast(combo>=2 ? '喝饱啦！连击×'+combo : '喝饱啦！Perfect');
+    spawnMilkBubbles(); spawnBubbles(nx+nw/2, wy);
+    showToast('喝饱啦！');
     sfxPerfect(combo);
   } else {
     combo=0;
@@ -346,12 +346,12 @@ function splashMilk(x,y,n){
     vx:(Math.random()-0.5)*260, vy:-Math.random()*220-30,
     r:2+Math.random()*4.5, life:0, maxLife:0.55+Math.random()*0.4 });
 }
-function spawnHearts(){
+function spawnMilkBubbles(){
   const p=naiwaPos();
-  for(let i=0;i<7;i++) particles.push({ type:'heart',
-    x:p.x+(Math.random()-0.5)*72, y:p.y-104-Math.random()*18,
-    vx:(Math.random()-0.5)*36, vy:-46-Math.random()*40,
-    r:6+Math.random()*6, life:0, maxLife:1.1+Math.random()*0.5 });
+  for(let i=0;i<8;i++) particles.push({ type:'bubble',
+    x:p.x+(Math.random()-0.5)*76, y:p.y-96-Math.random()*16,
+    vx:(Math.random()-0.5)*30, vy:-38-Math.random()*36,
+    r:3+Math.random()*5.5, life:0, maxLife:1.0+Math.random()*0.5 });
 }
 function spawnBubbles(x,y){
   for(let i=0;i<10;i++) particles.push({ type:'bubble',
@@ -400,13 +400,13 @@ function roundRect(c,x,y,w,h,r){
    三要素：金黄主色 #F2B705~#F7C948 / 奶油肚皮 / 绿环眼
    无描边黏土感：渐变 + 柔和阴影，几乎无硬线条；无奶瓶帽/腮红/服装。
    drawNaiwa(ctx, x, y, scale, state, t)  x,y=脚底中点
-   state: idle 待机 / happy Perfect月牙眼举手 / cheer 睁眼举手 /
+   state: idle 待机抱肚 / happy Perfect月牙眼短手微抬 / cheer 睁眼短手微抬 /
           wobble 晃一晃波浪嘴 / cry 坐下耷拉眼皮
    ============================================================ */
 const INK='#4A3520', OLIVE='#8A7A2E';
 function naiwaPos(){ return { x:64, y:206 }; }   // 左上云朵指挥位（屏幕坐标）
 function gEllipse(c,cx,cy,rx,ry,top,bottom){
-  const g=c.createLinearGradient(0,cy-ry,0,cy+ry);
+  const g=c.createRadialGradient(cx-rx*0.35,cy-ry*0.45,Math.min(rx,ry)*0.15,cx,cy,Math.max(rx,ry)*1.15);
   g.addColorStop(0,top); g.addColorStop(1,bottom);
   c.fillStyle=g; c.beginPath(); c.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); c.fill();
 }
@@ -414,216 +414,284 @@ function thickLine(c,x1,y1,x2,y2,w,color){
   c.strokeStyle=color; c.lineWidth=w; c.lineCap='round';
   c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke();
 }
+/* 经典梨形：下宽上窄、头身一体无脖子，宽高比约0.78 */
 function pearPath(c,cx,bottom,h,wRatio){
-  const w=h*(wRatio||0.86);
+  const w=h*(wRatio||0.78), hw=w/2;
   c.beginPath();
-  c.ellipse(cx,bottom-h*0.36,w/2,h*0.36,0,0,Math.PI*2);        // 下宽
-  c.ellipse(cx,bottom-h*0.69,w*0.40,h*0.31,0,0,Math.PI*2);     // 上窄
+  c.moveTo(cx,bottom-h);
+  c.bezierCurveTo(cx+hw*0.52,bottom-h,      cx+hw*0.74,bottom-h*0.82, cx+hw*0.88,bottom-h*0.60);
+  c.bezierCurveTo(cx+hw*1.02,bottom-h*0.38, cx+hw*1.00,bottom-h*0.14, cx+hw*0.68,bottom-h*0.02);
+  c.quadraticCurveTo(cx,bottom+h*0.014,     cx-hw*0.68,bottom-h*0.02);
+  c.bezierCurveTo(cx-hw*1.00,bottom-h*0.14, cx-hw*1.02,bottom-h*0.38, cx-hw*0.88,bottom-h*0.60);
+  c.bezierCurveTo(cx-hw*0.74,bottom-h*0.82, cx-hw*0.52,bottom-h,      cx,bottom-h);
+  c.closePath();
   return w;
 }
-function pearBody(c,cx,bottom,h,top,bottomC,bellyTop,bellyBottom,wRatio){
+/* 3D黏土哑光：径向渐变左上亮、右下橙影，无描边 */
+function pearBody(c,cx,bottom,h,top,mid,bottomC,bellyTop,bellyBottom,wRatio){
   const w=pearPath(c,cx,bottom,h,wRatio);
-  const g=c.createLinearGradient(0,bottom-h,0,bottom);
-  g.addColorStop(0,top); g.addColorStop(1,bottomC);
+  const g=c.createRadialGradient(cx-w*0.20,bottom-h*0.84,h*0.06,cx+w*0.10,bottom-h*0.38,h*0.82);
+  g.addColorStop(0,top); g.addColorStop(0.55,mid); g.addColorStop(1,bottomC);
   c.fillStyle=g; c.fill();
   c.save(); pearPath(c,cx,bottom,h,wRatio); c.clip();
-  const sh=c.createLinearGradient(cx,0,cx+w/2,0);               // 右侧体积阴影
-  sh.addColorStop(0,'rgba(217,142,4,0)'); sh.addColorStop(1,'rgba(217,142,4,.34)');
+  const sh=c.createLinearGradient(cx+w*0.05,0,cx+w/2,0);          // 右下体积阴影
+  sh.addColorStop(0,'rgba(190,110,10,0)'); sh.addColorStop(1,'rgba(190,110,10,.30)');
   c.fillStyle=sh; c.fillRect(cx-w/2,bottom-h,w,h);
-  const hl=c.createRadialGradient(cx-w*0.20,bottom-h*0.82,2,cx-w*0.20,bottom-h*0.82,h*0.34);
-  hl.addColorStop(0,'rgba(255,255,255,.38)'); hl.addColorStop(1,'rgba(255,255,255,0)');
+  const ao=c.createLinearGradient(0,bottom-h*0.22,0,bottom);       // 底部环境遮蔽
+  ao.addColorStop(0,'rgba(160,90,10,0)'); ao.addColorStop(1,'rgba(160,90,10,.20)');
+  c.fillStyle=ao; c.fillRect(cx-w/2,bottom-h,w,h);
+  const hl=c.createRadialGradient(cx-w*0.22,bottom-h*0.84,2,cx-w*0.22,bottom-h*0.84,h*0.30);
+  hl.addColorStop(0,'rgba(255,255,255,.30)'); hl.addColorStop(1,'rgba(255,255,255,0)');
   c.fillStyle=hl; c.fillRect(cx-w/2,bottom-h,w,h);
   c.restore();
-  if (bellyTop) gEllipse(c,cx,bottom-h*0.29,w*0.30,h*0.27,bellyTop,bellyBottom);  // 奶油肚皮
+  if (bellyTop)  // 奶油大肚皮：宽约体宽60%，占身体下半
+    gEllipse(c,cx,bottom-h*0.23,w*0.32,h*0.195,bellyTop,bellyBottom);
   return w;
 }
-function frogEyes(c,cx,ey,h,st,lidColor){
-  const dx=h*0.175, r=h*0.108;
+/* 正圆眼：单眼直径约体宽17%，位置高贴近头顶，眼距约0.9个眼径，绿细环+黑瞳+小高光 */
+function frogEyes(c,cx,ey,h,st,lidColor,scale){
+  const s=scale||1, dx=h*0.120*s, r=h*0.062*s;
   for (const sgn of [-1,1]){
     const ex=cx+sgn*dx;
-    if (st==='happy'){  // 月牙眼
-      c.strokeStyle=INK; c.lineWidth=Math.max(2.4,h*0.022); c.lineCap='round';
-      c.beginPath(); c.arc(ex,ey+r*0.25,r*0.92,Math.PI*1.08,Math.PI*1.92); c.stroke();
+    if (st==='happy'){  // Perfect 月牙眼（细线，不张嘴）
+      c.strokeStyle=INK; c.lineWidth=Math.max(2.2,h*0.02*s); c.lineCap='round';
+      c.beginPath(); c.arc(ex,ey+r*0.30,r*0.95,Math.PI*1.10,Math.PI*1.90); c.stroke();
       continue;
     }
-    c.fillStyle='#9CCC65'; c.beginPath(); c.arc(ex,ey,r,0,Math.PI*2); c.fill();       // 绿虹膜环
-    c.fillStyle='#7CB342'; c.beginPath(); c.arc(ex,ey,r*0.80,0,Math.PI*2); c.fill();
-    c.fillStyle='#241A10'; c.beginPath(); c.arc(ex,ey,r*0.60,0,Math.PI*2); c.fill();  // 黑瞳孔
-    c.fillStyle='#fff'; ellipse(c,ex-r*0.21,ey-r*0.33,r*0.19,r*0.19);                 // 高光
-    if (st==='cry'||st==='sleepy'){  // 耷拉眼皮
+    c.fillStyle='#8BC34A'; c.beginPath(); c.arc(ex,ey,r,0,Math.PI*2); c.fill();       // 绿虹膜细环
+    c.fillStyle='#241A10'; c.beginPath(); c.arc(ex,ey,r*0.74,0,Math.PI*2); c.fill();  // 黑瞳孔
+    c.fillStyle='#fff'; ellipse(c,ex-r*0.26,ey-r*0.34,r*0.20,r*0.20);                 // 小白高光
+    if (st==='cry'||st==='sleepy'){  // 眼皮半垂
       c.fillStyle=lidColor||'#F2B705';
-      c.beginPath(); c.arc(ex,ey,r,Math.PI,Math.PI*2); c.closePath(); c.fill();
-      c.strokeStyle=INK; c.lineWidth=Math.max(2,h*0.016); c.lineCap='round';
-      c.beginPath(); c.moveTo(ex-r,ey); c.lineTo(ex+r,ey); c.stroke();
+      c.beginPath(); c.arc(ex,ey,r*1.04,Math.PI,Math.PI*2);
+      c.lineTo(ex+r*1.04,ey+r*0.45); c.lineTo(ex-r*1.04,ey+r*0.45); c.closePath(); c.fill();
+      c.strokeStyle=INK; c.lineWidth=Math.max(1.8,h*0.015*s); c.lineCap='round';
+      c.beginPath(); c.moveTo(ex-r*0.92,ey+r*0.42); c.quadraticCurveTo(ex,ey+r*0.60,ex+r*0.92,ey+r*0.42); c.stroke();
     }
   }
 }
+/* 细线嘴：宽约脸宽1/3，默认/Perfect 都不张嘴不露舌（奶狗除外，单独画） */
 function frogMouth(c,cx,my,h,st){
-  const w=h*0.30, lw=Math.max(2.2,h*0.018);
+  const w=h*0.21, lw=Math.max(2,h*0.016);
   c.strokeStyle=INK; c.lineWidth=lw; c.lineCap='round';
-  if (st==='happy'||st==='cheer'){
-    c.fillStyle='#7A4A21';
-    c.beginPath(); c.ellipse(cx,my,w*0.62,h*0.075,0,0,Math.PI); c.closePath(); c.fill();
-    c.fillStyle='#FF9EB5'; ellipse(c,cx,my+h*0.038,w*0.34,h*0.032);
-  } else if (st==='wobble'){
+  if (st==='happy'||st==='cheer'){          // 微弧
+    c.beginPath(); c.arc(cx,my-h*0.055,w/2,Math.PI*0.22,Math.PI*0.78); c.stroke();
+  } else if (st==='wobble'){                // 短波浪线
     c.beginPath();
-    for(let i=0;i<=24;i++){ const x=cx-w/2+w*i/24, y=my+Math.sin(i/24*Math.PI*3)*h*0.016;
+    for(let i=0;i<=24;i++){ const x=cx-w*0.42+w*0.84*i/24, y=my+Math.sin(i/24*Math.PI*3)*h*0.013;
       i===0?c.moveTo(x,y):c.lineTo(x,y); }
     c.stroke();
-  } else if (st==='cry'){
-    c.beginPath(); c.arc(cx,my+h*0.055,w*0.4,Math.PI*1.15,Math.PI*1.85); c.stroke();
-  } else {  // 细而微弯的线嘴，宽约脸宽1/3
-    c.beginPath(); c.arc(cx,my-h*0.02,w/2,Math.PI*0.18,Math.PI*0.82); c.stroke();
+  } else if (st==='cry'||st==='sleepy'){    // 平直微下撇
+    c.beginPath(); c.arc(cx,my+h*0.075,w*0.42,Math.PI*1.18,Math.PI*1.82); c.stroke();
+  } else {                                  // 平直细线（微弯）
+    c.beginPath(); c.moveTo(cx-w/2,my);
+    c.quadraticCurveTo(cx,my+h*0.014,cx+w/2,my); c.stroke();
+  }
+}
+function drawFeet(c,cx,bottom,w,h,footTop,footBottom,splay){
+  for (const sgn of [-1,1]){
+    const fx=cx+sgn*w*(splay?0.34:0.25), fy=bottom-h*0.018;
+    c.save(); c.translate(fx,fy); c.rotate(sgn*(splay?0.35:0.10));
+    gEllipse(c,0,0,w*0.145,h*0.038,footTop,footBottom);   // 扁平小脚
+    c.strokeStyle='rgba(90,75,30,.55)'; c.lineWidth=Math.max(1.2,h*0.010); c.lineCap='round';
+    for (const gx of [-0.045,0.045]){                     // 三趾感趾沟
+      c.beginPath(); c.moveTo(w*gx,-h*0.030); c.lineTo(w*gx,h*0.022); c.stroke();
+    }
+    c.restore();
+  }
+}
+function drawArm(c,x1,y1,x2,y2,h,armC,handC,fingers){
+  const mx=(x1+x2)/2, my=(y1+y2)/2, len=Math.hypot(x2-x1,y2-y1);
+  c.save(); c.translate(mx,my); c.rotate(Math.atan2(y2-y1,x2-x1));
+  gEllipse(c,0,0,len/2+h*0.03,h*0.058,armC,armC);         // 短粗团块手臂（黏土感）
+  c.restore();
+  c.fillStyle=handC; ellipse(c,x2,y2,h*0.040,h*0.040);   // 橄榄圆手
+  if (fingers){                                           // 三指
+    c.strokeStyle=handC; c.lineWidth=Math.max(2,h*0.020); c.lineCap='round';
+    for (const a of [-0.55,0,0.55]){
+      c.beginPath(); c.moveTo(x2,y2-h*0.02);
+      c.lineTo(x2+Math.sin(a)*h*0.075, y2-h*0.02-Math.cos(a)*h*0.075); c.stroke();
+    }
   }
 }
 /* 通用梨形角色：主角奶蛙 / 奶粉共用，配色与动作不同 */
 function drawFrog(c,cx,bottom,h,o){
   o=o||{}; const st=o.state||'idle', t=o.t||0;
-  const w=h*0.86, armC=o.armColor||'#E8A90C', handC=o.handColor||OLIVE;
+  const w=h*0.80, armC=o.armColor||'#F2B705', handC=o.handColor||OLIVE;
   c.save();
-  c.fillStyle='rgba(90,60,30,.18)'; ellipse(c,cx,bottom+3,w*0.5,h*0.045);   // 柔影
-  for (const sgn of [-1,1])  // 橄榄棕脚掌
-    gEllipse(c,cx+sgn*w*0.26,bottom-h*0.035,w*0.125,h*0.045,'#A08C3A',OLIVE);
-  const armW=h*0.105;
-  if (st==='happy'||st==='cheer'){  // 双手举起
-    for (const sgn of [-1,1]){
-      thickLine(c,cx+sgn*w*0.40,bottom-h*0.52,cx+sgn*w*0.60,bottom-h*0.80,armW,armC);
-      c.fillStyle=handC; ellipse(c,cx+sgn*w*0.60,bottom-h*0.80,h*0.055,h*0.055);
-    }
-  } else if (o.wave){  // 单手挥手（wave:-1 左手 / 1 右手）
-    const sgn=o.wave, sway=Math.sin(t*6)*h*0.05;
-    thickLine(c,cx-sgn*w*0.40,bottom-h*0.52,cx-sgn*w*0.58,bottom-h*0.30,armW,armC);
-    c.fillStyle=handC; ellipse(c,cx-sgn*w*0.58,bottom-h*0.30,h*0.055,h*0.055);
-    thickLine(c,cx+sgn*w*0.40,bottom-h*0.52,cx+sgn*w*0.62+sway,bottom-h*0.84,armW,armC);
-    c.fillStyle=handC; ellipse(c,cx+sgn*w*0.62+sway,bottom-h*0.84,h*0.06,h*0.06);
-  } else {
-    const droop=st==='cry'?h*0.30:h*0.34, sway=Math.sin(t*2.2)*h*0.012;
-    for (const sgn of [-1,1]){
-      thickLine(c,cx+sgn*w*0.40,bottom-h*0.52,cx+sgn*w*0.56,bottom-droop+sway*sgn,armW,armC);
-      c.fillStyle=handC; ellipse(c,cx+sgn*w*0.56,bottom-droop+sway*sgn,h*0.055,h*0.055);
-    }
-  }
-  pearBody(c,cx,bottom-h*0.02,h*0.98,o.top||'#FBD34D',o.bottom||'#F0AC06',
+  c.fillStyle='rgba(90,60,30,.16)'; ellipse(c,cx,bottom+h*0.012,w*0.46,h*0.038);  // 柔和落地阴影
+  drawFeet(c,cx,bottom,w,h,o.footTop||'#A08C3A',o.footBottom||OLIVE,o.squat);
+  pearBody(c,cx,bottom,h,o.top||'#FBD34D',o.mid||'#F7C948',o.bottom||'#D98E04',
            o.bellyTop||'#FFF6D8',o.bellyBottom||'#FBE7A1');
-  frogEyes(c,cx,bottom-h*0.845,h,st,o.lidColor);
-  frogMouth(c,cx,bottom-h*0.685,h,st);
+  const shY=bottom-h*0.44;  // 肩点（贴身）
+  if (o.wave){                            // 单手挥手，另一手抱肚
+    const sgn=o.wave, sway=Math.sin(t*6)*h*0.035;
+    drawArm(c,cx-sgn*w*0.42,shY,cx-sgn*w*0.33,bottom-h*0.29,h,armC,handC);
+    drawArm(c,cx+sgn*w*0.42,shY,cx+sgn*w*0.52+sway,bottom-h*0.68,h,armC,handC,o.fingers);
+  } else if (st==='happy'||st==='cheer'){ // 短手微微上抬（不举V、不伸长）
+    const lift=(st==='happy'?Math.abs(Math.sin(t*7))*h*0.02:0);
+    for (const sgn of [-1,1])
+      drawArm(c,cx+sgn*w*0.42,shY,cx+sgn*w*0.51,bottom-h*0.55-lift,h,armC,handC);
+  } else {                                // 双手环抱肚皮（短手贴身）
+    const droop=st==='cry'?h*0.03:0;
+    for (const sgn of [-1,1])
+      drawArm(c,cx+sgn*w*0.43,shY,cx+sgn*w*0.33,bottom-h*0.28+droop,h,armC,handC);
+  }
+  frogEyes(c,cx,bottom-h*0.855,h,st,o.lidColor);
+  frogMouth(c,cx,bottom-h*0.725,h,st);
   c.restore();
 }
 function drawNaiwa(c,x,y,s,st,t){
   const h=126*s;
   c.save(); c.translate(x,y);
-  let bob=Math.sin(t*2.2)*2.0, tilt=0;
-  if (st==='wobble'){ tilt=Math.sin(t*24)*0.12; bob=0; }
-  if (st==='happy'||st==='cheer') bob=-Math.abs(Math.sin(t*7))*5;
-  if (st==='cry'){ bob=Math.sin(t*9)*1.2; c.scale(1.07,0.93); }  // 坐下摊开
+  let bob=Math.sin(t*2.2)*1.6, tilt=0;
+  if (st==='wobble'){ tilt=Math.sin(t*24)*0.10; bob=0; }
+  if (st==='happy'||st==='cheer') bob=-Math.abs(Math.sin(t*7))*4.5;   // 小跳
+  if (st==='cry'){ bob=Math.sin(t*9)*1.0; c.scale(1.05,0.94); }        // 坐下摊开
   c.translate(0,bob); c.rotate(tilt);
   drawFrog(c,0,0,h,{state:st,t:t});
   c.restore();
 }
-/* 奶粉：泡泡糖粉 + 浅粉肚皮 + 挥手（10层探头加油） */
+/* 奶粉：泡泡糖粉梨形 + 浅粉大肚皮 + 短手挥手 + 蹲姿双脚外展（10层探头加油） */
 function drawNaifen(c,cx,bottom,h,t){
-  drawFrog(c,cx,bottom,h,{state:'cheer',wave:-1,t:t,top:'#FBC2D4',bottom:'#F48FB1',
-    bellyTop:'#FFF0F5',bellyBottom:'#FFD9E6',armColor:'#EF8FB0',handColor:'#D96C8F',lidColor:'#F48FB1'});
+  drawFrog(c,cx,bottom,h,{state:'cheer',wave:-1,squat:true,t:t,
+    top:'#FBD0DE',mid:'#F48FB1',bottom:'#E56B97',
+    bellyTop:'#FDEFF4',bellyBottom:'#FCE4EC',armColor:'#EF8FB0',handColor:'#D96C8F',
+    footTop:'#E89AB4',footBottom:'#D96C8F',lidColor:'#F48FB1'});
 }
-/* 奶狗：橄榄下垂长耳 + 闭眼大笑露牙（25层庆祝） */
+/* 奶狗：四足兽形横长身体，橄榄下垂长耳，闭眼大笑露牙粉舌（全组唯一夸张嘴，25层庆祝） */
 function drawDog(c,cx,bottom,h,t){
-  const w=h*0.84;
-  c.save();
-  c.fillStyle='rgba(90,60,30,.18)'; ellipse(c,cx,bottom+3,w*0.5,h*0.045);
-  for (const sgn of [-1,1]){  // 长耳
-    c.save(); c.translate(cx+sgn*w*0.40,bottom-h*0.62); c.rotate(sgn*0.24);
-    gEllipse(c,0,0,h*0.17,h*0.36,'#8A7A2E','#6E5F22'); c.restore();
-    gEllipse(c,cx+sgn*w*0.26,bottom-h*0.035,w*0.12,h*0.045,'#A08C3A',OLIVE);
-    thickLine(c,cx+sgn*w*0.38,bottom-h*0.50,cx+sgn*w*0.58,bottom-h*0.78,h*0.10,'#E8A90C');
-    c.fillStyle=OLIVE; ellipse(c,cx+sgn*w*0.58,bottom-h*0.78,h*0.05,h*0.05);
+  const w=h*1.04, bob=Math.abs(Math.sin((t||0)*6))*h*0.02;
+  c.save(); c.translate(0,-bob);
+  c.fillStyle='rgba(90,60,30,.16)'; ellipse(c,cx,bottom+h*0.012,w*0.44,h*0.038);
+  // 尾巴上翘
+  c.strokeStyle='#EFA90B'; c.lineWidth=h*0.075; c.lineCap='round';
+  c.beginPath(); c.moveTo(cx+w*0.40,bottom-h*0.52);
+  c.quadraticCurveTo(cx+w*0.56,bottom-h*0.66,cx+w*0.50,bottom-h*0.84); c.stroke();
+  c.fillStyle=OLIVE; ellipse(c,cx+w*0.50,bottom-h*0.85,h*0.045,h*0.045);
+  // 四条短腿 + 橄榄爪
+  for (const lx of [-0.30,-0.13,0.20,0.35]){
+    thickLine(c,cx+w*lx,bottom-h*0.32,cx+w*lx,bottom-h*0.05,h*0.115,'#F2B705');
+    gEllipse(c,cx+w*lx-h*0.012,bottom-h*0.025,h*0.058,h*0.032,'#A08C3A',OLIVE);
   }
-  pearBody(c,cx,bottom-h*0.02,h*0.98,'#FBD34D','#F0AC06','#FFF6D8','#FBE7A1');
-  c.strokeStyle=INK; c.lineWidth=Math.max(2.4,h*0.022); c.lineCap='round';
-  for (const sgn of [-1,1]){  // 闭眼笑
-    c.beginPath(); c.arc(cx+sgn*h*0.175,bottom-h*0.815,h*0.09,Math.PI*1.08,Math.PI*1.92); c.stroke();
+  // 横长身体（金黄黏土渐变）+ 奶油胸腹
+  gEllipse(c,cx+w*0.04,bottom-h*0.47,w*0.44,h*0.27,'#FBD34D','#D98E04');
+  gEllipse(c,cx-w*0.02,bottom-h*0.36,w*0.30,h*0.17,'#FFF6D8','#FBE7A1');
+  // 头（左前方圆头）；橄榄下垂长耳画在头后、只露两侧
+  const hx=cx-w*0.34, hy=bottom-h*0.66, hr=h*0.295;
+  const hg=c.createRadialGradient(hx-hr*0.35,hy-hr*0.45,hr*0.15,hx,hy,hr*1.25);
+  hg.addColorStop(0,'#FBD34D'); hg.addColorStop(0.6,'#F7C948'); hg.addColorStop(1,'#D98E04');
+  c.fillStyle=hg; c.beginPath(); c.arc(hx,hy,hr,0,Math.PI*2); c.fill();
+  // 橄榄下垂长耳：贴在脸两侧轮廓外，不盖脸
+  c.save(); c.translate(hx+hr*0.94,hy-hr*0.34); c.rotate(0.12);
+  gEllipse(c,0,hr*0.48,hr*0.21,hr*0.78,'#9A8838','#6E5F22'); c.restore();
+  c.save(); c.translate(hx-hr*0.96,hy-hr*0.26); c.rotate(-0.10);
+  gEllipse(c,0,hr*0.40,hr*0.19,hr*0.66,'#8A7A2E','#6E5F22'); c.restore();
+  // 闭眼弯弧
+  c.strokeStyle=INK; c.lineWidth=Math.max(2.2,h*0.02); c.lineCap='round';
+  for (const sgn of [-1,1]){
+    c.beginPath(); c.arc(hx+sgn*hr*0.40,hy-hr*0.16,hr*0.20,Math.PI*1.08,Math.PI*1.92); c.stroke();
   }
-  const mw=h*0.34;  // 大笑露牙
+  // 张嘴大笑：露白牙 + 粉舌
+  const mw=hr*1.05, my=hy+hr*0.30;
   c.fillStyle='#7A4A21';
-  c.beginPath(); c.ellipse(cx,bottom-h*0.665,mw/2,h*0.105,0,0,Math.PI); c.closePath(); c.fill();
-  c.fillStyle='#fff'; roundRect(c,cx-mw*0.34,bottom-h*0.668,mw*0.68,h*0.052,4); c.fill();
-  c.fillStyle='#FF9EB5'; ellipse(c,cx,bottom-h*0.588,mw*0.26,h*0.03);
+  c.beginPath(); c.ellipse(hx,my,mw/2,hr*0.34,0,0,Math.PI); c.closePath(); c.fill();
+  c.fillStyle='#fff'; roundRect(c,hx-mw*0.34,my-1,mw*0.68,hr*0.15,3); c.fill();
+  c.strokeStyle='rgba(160,120,80,.5)'; c.lineWidth=1.2;
+  c.beginPath(); c.moveTo(hx,my); c.lineTo(hx,my+hr*0.18); c.stroke();
+  c.fillStyle='#FF9EB5'; ellipse(c,hx,my+hr*0.26,mw*0.24,hr*0.11);
   c.restore();
 }
-/* 奶蛋：无四肢淡黄鸡蛋形，脸在上1/3（结算收集图标） */
+/* 奶蛋：无四肢淡黄鸡蛋形上窄下圆，脸在上1/3，嘴是中央一小段米色横缝（结算收集图标） */
 function drawEgg(c,cx,bottom,h,hatched){
-  const w=h*0.78;
+  const w=h*0.76;
   c.save();
+  c.fillStyle='rgba(90,60,30,.14)'; ellipse(c,cx,bottom+h*0.01,w*0.42,h*0.035);
   c.beginPath();
-  for(let i=0;i<=48;i++){
-    const a=i/48*Math.PI*2, sy=Math.sin(a);
-    const rx=w/2*(sy>0?0.82+0.18*sy:0.82);
-    const x=cx+Math.cos(a)*rx, y=bottom-h/2+sy*h/2;
-    i===0?c.moveTo(x,y):c.lineTo(x,y);
-  }
+  c.moveTo(cx,bottom-h);
+  c.bezierCurveTo(cx+w*0.34,bottom-h, cx+w*0.50,bottom-h*0.62, cx+w*0.50,bottom-h*0.34);
+  c.bezierCurveTo(cx+w*0.50,bottom-h*0.10, cx+w*0.30,bottom, cx,bottom);
+  c.bezierCurveTo(cx-w*0.30,bottom, cx-w*0.50,bottom-h*0.10, cx-w*0.50,bottom-h*0.34);
+  c.bezierCurveTo(cx-w*0.50,bottom-h*0.62, cx-w*0.34,bottom-h, cx,bottom-h);
   c.closePath();
-  const g=c.createLinearGradient(0,bottom-h,0,bottom);
-  g.addColorStop(0,'#FFF3C4'); g.addColorStop(1,'#F5D67A');
+  const g=c.createRadialGradient(cx-w*0.18,bottom-h*0.82,h*0.05,cx,bottom-h*0.4,h*0.8);
+  g.addColorStop(0,'#FFF6D0'); g.addColorStop(0.6,'#FBE7A1'); g.addColorStop(1,'#EBC25E');
   c.fillStyle=g; c.fill();
   if (hatched){
-    frogEyes(c,cx,bottom-h*0.74,h*0.92,'idle','#F5D67A');
-    frogMouth(c,cx,bottom-h*0.60,h*0.92,'idle');
+    frogEyes(c,cx,bottom-h*0.72,h,'idle','#F5D67A',0.85);
+    c.strokeStyle='#C9A44A'; c.lineWidth=Math.max(2.4,h*0.035); c.lineCap='round';
+    c.beginPath(); c.moveTo(cx-h*0.075,bottom-h*0.575); c.lineTo(cx+h*0.075,bottom-h*0.575); c.stroke();
   } else {
-    c.fillStyle='#C9A44A'; c.font='900 '+Math.round(h*0.4)+'px sans-serif';
-    c.textAlign='center'; c.textBaseline='middle'; c.fillText('?',cx,bottom-h*0.5);
+    c.fillStyle='#C9A44A'; c.font='900 '+Math.round(h*0.38)+'px sans-serif';
+    c.textAlign='center'; c.textBaseline='middle'; c.fillText('?',cx,bottom-h*0.48);
   }
   c.restore();
 }
-/* 肌肉蛙：夸张胸肌臂肌 + 双臂抱胸 + 眼皮半垂（≥30层认证） */
+/* 肌肉蛙：上半身特写，宽胸肌/三角肌/肱二头肌，双臂交叉抱胸，胸部两块奶油色块，眼皮半垂（≥30层认证） */
 function drawMuscle(c,cx,bottom,h){
-  const w=h*1.02;
+  const w=h*1.06;
   c.save();
-  c.fillStyle='rgba(90,60,30,.18)'; ellipse(c,cx,bottom+3,w*0.52,h*0.045);
+  c.fillStyle='rgba(90,60,30,.16)'; ellipse(c,cx,bottom+h*0.012,w*0.46,h*0.038);
+  // 斜方肌 + 躯干（宽肩窄腰，不是圆肚皮）
+  c.beginPath();
+  c.moveTo(cx-w*0.15,bottom-h*0.80);
+  c.quadraticCurveTo(cx-w*0.42,bottom-h*0.74,cx-w*0.48,bottom-h*0.54);
+  c.quadraticCurveTo(cx-w*0.46,bottom-h*0.24,cx-w*0.37,bottom);
+  c.lineTo(cx+w*0.37,bottom);
+  c.quadraticCurveTo(cx+w*0.46,bottom-h*0.24,cx+w*0.48,bottom-h*0.54);
+  c.quadraticCurveTo(cx+w*0.42,bottom-h*0.74,cx+w*0.15,bottom-h*0.80);
+  c.closePath();
+  const tg=c.createRadialGradient(cx-w*0.18,bottom-h*0.66,h*0.06,cx,bottom-h*0.34,h*0.78);
+  tg.addColorStop(0,'#FBD34D'); tg.addColorStop(0.55,'#F7C948'); tg.addColorStop(1,'#D98E04');
+  c.fillStyle=tg; c.fill();
+  // 胸肌两块奶油色块
   for (const sgn of [-1,1])
-    gEllipse(c,cx+sgn*w*0.30,bottom-h*0.035,w*0.125,h*0.045,'#A08C3A',OLIVE);
-  pearBody(c,cx,bottom-h*0.02,h*0.98,'#FBD34D','#E69E04','#FFF6D8','#FBE7A1',1.02);
-  for (const sgn of [-1,1])  // 胸肌
-    gEllipse(c,cx+sgn*w*0.20,bottom-h*0.55,w*0.20,h*0.11,'#FBD34D','#EFA90B');
-  c.strokeStyle='rgba(190,130,20,.45)'; c.lineWidth=Math.max(1.6,h*0.012); c.lineCap='round';
-  for(let i=0;i<3;i++){ const yy=bottom-h*(0.40-i*0.085);
-    c.beginPath(); c.arc(cx,yy-h*0.02,w*0.17,Math.PI*0.15,Math.PI*0.85); c.stroke(); }
-  for (const sgn of [-1,1])  // 臂肌
-    gEllipse(c,cx+sgn*w*0.47,bottom-h*0.61,h*0.17,h*0.17,'#FBD34D','#E69E04');
-  thickLine(c,cx-w*0.44,bottom-h*0.52,cx+w*0.30,bottom-h*0.40,h*0.13,'#F0AC06');  // 抱胸
-  thickLine(c,cx+w*0.44,bottom-h*0.52,cx-w*0.30,bottom-h*0.34,h*0.13,'#E69E04');
+    gEllipse(c,cx+sgn*w*0.19,bottom-h*0.565,w*0.185,h*0.11,'#FFF6D8','#F3D98B');
+  c.strokeStyle='rgba(190,130,20,.5)'; c.lineWidth=Math.max(1.6,h*0.013); c.lineCap='round';
+  c.beginPath(); c.moveTo(cx,bottom-h*0.60); c.lineTo(cx,bottom-h*0.40); c.stroke();   // 胸中缝
+  for(let i=0;i<2;i++){ const yy=bottom-h*(0.30-i*0.11);                              // 腹肌横线
+    c.beginPath(); c.moveTo(cx-w*0.13,yy); c.quadraticCurveTo(cx,yy+h*0.02,cx+w*0.13,yy); c.stroke(); }
+  // 三角肌 + 肱二头肌（两侧大圆肌群）
+  for (const sgn of [-1,1]){
+    gEllipse(c,cx+sgn*w*0.41,bottom-h*0.58,h*0.14,h*0.155,'#F7C948','#DE9A06');
+    gEllipse(c,cx+sgn*w*0.41,bottom-h*0.38,h*0.115,h*0.145,'#F7C948','#D98E04');
+  }
+  // 双臂交叉抱胸（前臂粗线 + 橄榄拳）
+  thickLine(c,cx-w*0.40,bottom-h*0.28,cx+w*0.23,bottom-h*0.39,h*0.145,'#F0AC06');
+  thickLine(c,cx+w*0.40,bottom-h*0.28,cx-w*0.23,bottom-h*0.46,h*0.145,'#E69E04');
   c.fillStyle=OLIVE;
-  ellipse(c,cx+w*0.30,bottom-h*0.40,h*0.06,h*0.06);
-  ellipse(c,cx-w*0.30,bottom-h*0.34,h*0.06,h*0.06);
-  frogEyes(c,cx,bottom-h*0.86,h,'sleepy');
-  c.strokeStyle=INK; c.lineWidth=Math.max(2.2,h*0.018); c.lineCap='round';  // 平直酷嘴
-  c.beginPath(); c.moveTo(cx-h*0.13,bottom-h*0.70); c.lineTo(cx+h*0.13,bottom-h*0.70); c.stroke();
+  ellipse(c,cx+w*0.25,bottom-h*0.40,h*0.052,h*0.052);
+  ellipse(c,cx-w*0.25,bottom-h*0.47,h*0.052,h*0.052);
+  // 头（小梨形，陷在斜方肌里）+ 眼皮半垂 + 平直微下撇嘴
+  pearBody(c,cx,bottom-h*0.48,h*0.54,'#FBD34D','#F7C948','#D98E04',null,null,0.94);
+  frogEyes(c,cx,bottom-h*0.955,h*0.54,'sleepy','#E8A90C',1.1);
+  frogMouth(c,cx,bottom-h*0.88,h*0.54,'sleepy');
   c.restore();
 }
-/* 奶鼠：大圆耳内耳蜜桃粉 + 挥手（开始界面引导） */
+/* 奶鼠：梨形金黄+奶油肚皮，头顶两只大圆耳（内耳蜜桃粉），平直小嘴，三指挥手，细长尾拖地卷曲（开始界面引导） */
 function drawMouse(c,cx,bottom,h,t){
-  const w=h*0.84;
+  const w=h*0.78;
   c.save();
-  c.fillStyle='rgba(90,60,30,.16)'; ellipse(c,cx,bottom+3,w*0.5,h*0.045);
-  c.strokeStyle='#F2A0B5'; c.lineWidth=Math.max(3,h*0.035); c.lineCap='round';  // 尾巴
-  c.beginPath(); c.moveTo(cx+w*0.36,bottom-6);
-  c.quadraticCurveTo(cx+w*0.62,bottom-h*0.10,cx+w*0.52,bottom-h*0.30); c.stroke();
-  for (const sgn of [-1,1]){  // 大圆耳
-    const ex=cx+sgn*w*0.34, ey=bottom-h*0.96, r=h*0.21;
-    gEllipse(c,ex,ey,r,r,'#FBD34D','#F0AC06');
-    c.fillStyle='#FFC4A3'; ellipse(c,ex,ey,r*0.58,r*0.58);
-    gEllipse(c,cx+sgn*w*0.26,bottom-h*0.035,w*0.115,h*0.045,'#FFC4A3','#F2A0B5');
+  c.fillStyle='rgba(90,60,30,.15)'; ellipse(c,cx,bottom+h*0.012,w*0.46,h*0.038);
+  // 细长尾巴拖地卷曲
+  c.strokeStyle='#E8A0B4'; c.lineWidth=Math.max(2.6,h*0.030); c.lineCap='round';
+  c.beginPath(); c.moveTo(cx+w*0.34,bottom-h*0.06);
+  c.bezierCurveTo(cx+w*0.72,bottom-h*0.02, cx+w*0.86,bottom-h*0.16, cx+w*0.70,bottom-h*0.24);
+  c.bezierCurveTo(cx+w*0.60,bottom-h*0.29, cx+w*0.56,bottom-h*0.20, cx+w*0.64,bottom-h*0.17);
+  c.stroke();
+  // 大圆耳（耳径约头宽1/3强，内耳蜜桃粉）
+  for (const sgn of [-1,1]){
+    const ex=cx+sgn*w*0.33, ey=bottom-h*0.96, r=h*0.165;
+    gEllipse(c,ex,ey,r,r,'#FBD34D','#E8A90C');
+    c.fillStyle='#FFC4A3'; ellipse(c,ex,ey,r*0.56,r*0.56);
   }
-  const sway=Math.sin((t||0)*6)*h*0.04;
-  thickLine(c,cx-w*0.38,bottom-h*0.50,cx-w*0.56,bottom-h*0.28,h*0.10,'#E8A90C');
-  thickLine(c,cx+w*0.38,bottom-h*0.50,cx+w*0.60+sway,bottom-h*0.82,h*0.10,'#E8A90C');
-  c.fillStyle='#F2A0B5'; ellipse(c,cx+w*0.60+sway,bottom-h*0.82,h*0.055,h*0.055);
-  pearBody(c,cx,bottom-h*0.02,h*0.96,'#FBD34D','#F0AC06','#FFF6D8','#FBE7A1');
-  frogEyes(c,cx,bottom-h*0.82,h*0.95,'happy');
-  frogMouth(c,cx,bottom-h*0.66,h*0.95,'happy');
-  c.strokeStyle='rgba(160,120,80,.65)'; c.lineWidth=Math.max(1.4,h*0.014); c.lineCap='round';
-  for (const sgn of [-1,1]) for (const dy of [-0.02,0.015]){
-    c.beginPath(); c.moveTo(cx+sgn*h*0.10,bottom-h*(0.68-dy));
-    c.lineTo(cx+sgn*h*0.30,bottom-h*(0.68-dy*1.7)); c.stroke();
-  }
+  drawFeet(c,cx,bottom,w,h,'#FFC4A3','#E8A0B4',false);
+  pearBody(c,cx,bottom,h,'#FBD34D','#F7C948','#D98E04','#FFF6D8','#FBE7A1');
+  const sway=Math.sin((t||0)*6)*h*0.03;
+  drawArm(c,cx-w*0.42,bottom-h*0.44,cx-w*0.33,bottom-h*0.28,h,'#F2B705','#E8A0B4');
+  drawArm(c,cx+w*0.42,bottom-h*0.44,cx+w*0.53+sway,bottom-h*0.72,h,'#F2B705','#E8A0B4',true);
+  frogEyes(c,cx,bottom-h*0.845,h,'idle');
+  frogMouth(c,cx,bottom-h*0.72,h,'idle');
   c.restore();
 }
 /* 面板小画布：开始界面奶鼠引导 / 结算奶蛋+肌肉蛙或奶狗 */
@@ -680,13 +748,14 @@ function skyColors(){
 }
 function miniFrogFace(c,cx,cy,s){  // 标签简化奶蛙脸
   for (const sgn of [-1,1]){
-    const ex=cx+sgn*s*0.24, ey=cy-s*0.08, r=s*0.17;
+    const ex=cx+sgn*s*0.20, ey=cy-s*0.10, r=s*0.125;
     c.fillStyle='#8BC34A'; c.beginPath(); c.arc(ex,ey,r,0,Math.PI*2); c.fill();
     c.fillStyle='#241A10'; c.beginPath(); c.arc(ex,ey,r*0.62,0,Math.PI*2); c.fill();
     c.fillStyle='#fff'; ellipse(c,ex-r*0.24,ey-r*0.36,r*0.2,r*0.2);
   }
-  c.strokeStyle='#6B4A2A'; c.lineWidth=Math.max(1.4,s*0.045); c.lineCap='round';
-  c.beginPath(); c.arc(cx,cy+s*0.10,s*0.20,Math.PI*0.18,Math.PI*0.82); c.stroke();
+  c.strokeStyle='#6B4A2A'; c.lineWidth=Math.max(1.3,s*0.04); c.lineCap='round';
+  c.beginPath(); c.moveTo(cx-s*0.16,cy+s*0.14);
+  c.quadraticCurveTo(cx,cy+s*0.17,cx+s*0.16,cy+s*0.14); c.stroke();
 }
 function drawCan(c,x,y,w,h,flavorIdx,alpha){
   const f=flavorFor(flavorIdx);
@@ -799,12 +868,6 @@ function render(){
       ctx.strokeStyle='rgba(255,255,255,'+(0.85*a)+')'; ctx.lineWidth=1.6;
       ctx.beginPath(); ctx.arc(p.x,p.y+cameraY,p.r,0,Math.PI*2); ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,'+(0.5*a)+')'; ellipse(ctx,p.x-p.r*0.35,p.y+cameraY-p.r*0.35,p.r*0.28,p.r*0.28);
-    } else if (p.type==='heart'){
-      ctx.save(); ctx.translate(p.x,p.y); ctx.scale(p.r/10,p.r/10);
-      ctx.fillStyle='rgba(255,125,156,'+(0.92*a)+')';
-      ctx.beginPath(); ctx.moveTo(0,7);
-      ctx.bezierCurveTo(-11,-2,-6,-11,0,-5); ctx.bezierCurveTo(6,-11,11,-2,0,7); ctx.fill();
-      ctx.restore();
     }
   }
   // 里程碑配角右侧探头（10层奶粉挥手 / 25层奶狗庆祝）
@@ -840,7 +903,7 @@ function step(dt){
   timeNow+=dt;
   if (naiwaTimer>0 && naiwaTimer<9000){ naiwaTimer-=dt; if(naiwaTimer<=0) naiwaState='idle'; }
   if (sideKind){
-    sideX += ((W-54)-sideX)*Math.min(1,dt*6);
+    sideX += (((sideKind==='dog'?W-76:W-56))-sideX)*Math.min(1,dt*6);
     if (sideTimer<9000){ sideTimer-=dt; if(sideTimer<=0) sideKind=null; }
   }
   // 相机平滑跟随
@@ -864,7 +927,6 @@ function step(dt){
   for(const p of particles){
     p.life+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt;
     if (p.type==='milk') p.vy+=900*dt;
-    if (p.type==='heart') p.x+=Math.sin(timeNow*5+p.r)*14*dt;
   }
   particles=particles.filter(p=>p.life<p.maxLife);
 }
@@ -926,7 +988,7 @@ window.__game={ get state(){return state;}, get score(){return score;}, get comb
 
 const params=new URLSearchParams(location.search);
 if (params.get('demo')==='1'){
-  // 演示局面：预叠12层、移动罐悬停、奶娃开心冒爱心（供截图验收）
+  // 演示局面：预叠12层、移动罐悬停、奶娃Perfect月牙眼冒奶泡（供截图验收）
   startGame(); hintEl.classList.add('hidden');
   let x=(W-baseW)/2, w=baseW;
   layers=[{x:x,w:w,flavor:0}];
@@ -939,9 +1001,16 @@ if (params.get('demo')==='1'){
   score=12; combo=3; updateHUD();
   spawnMoving(1); moving.x=clamp(x+34,4,W-4-moving.w);
   cameraY=cameraTarget; demoFreeze=true;
-  naiwaState='cheer'; naiwaTimer=9999; spawnHearts();
-  sideKind='naifen'; sideTimer=9999; sideX=W-54;
-  showToast('喝饱啦！Perfect连击×3');
+  naiwaState='happy'; naiwaTimer=9999; spawnMilkBubbles();
+  sideKind='naifen'; sideTimer=9999; sideX=W-56;
+}
+if (params.get('demo')==='over'){
+  startGame(); hintEl.classList.add('hidden');
+  score=32; combo=0; best=Math.max(best,32); newRecord=true;
+  let x=(W-baseW)/2, w=baseW;
+  layers=[{x:x,w:w,flavor:0}];
+  for(let i=1;i<=32;i++){ w=Math.max(w-4,60); layers.push({x:x,w:w,flavor:i%FLAVORS.length}); }
+  updateHUD(); gameOver();
 }
 if (params.get('autotest')==='1'){
   const out=[]; const errors=[];
