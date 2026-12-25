@@ -1,0 +1,99 @@
+<!doctype html>
+<!--
+  SPDX-License-Identifier: CC-BY-NC-SA-4.0
+  Project: 2027 跨年烟火大会 (flight-to-2027)
+  Author: 吮指原味小p (cccwinp) — https://v.douyin.com/0xs1NcfouF0/
+  Repo: https://github.com/cccwinp/flight-to-2027
+  Non-commercial use only. Keep author attribution & LICENSE notice intact.
+-->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#010104" />
+  <meta name="description" content="2027 跨年烟火大会 · FPV 模拟穿越互动网页，支持音乐卡点、本地换照片与手势控制。by 吮指原味小p" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="2027 跨年烟火大会" />
+  <meta property="og:description" content="FPV 模拟穿越跨年烟火 · 14 拍卡点照片快闪、离线手势控制、满屏金色四尺玉 · 原创：吮指原味小p" />
+  <meta name="author" content="吮指原味小p (cccwinp)" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050712'/%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23fff4cc'/%3E%3Cpath d='M16 4v7M16 21v7M4 16h7M21 16h7M7.5 7.5l5 5M19.5 19.5l5 5M24.5 7.5l-5 5M12.5 19.5l-5 5' stroke='%23ffd27d' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <title>2027 跨年烟火大会 · 为王玉婷准备的</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cccwinp.github.io/flight-to-2027/vendor/three/three.module.min.js",
+        "three/addons/": "https://cccwinp.github.io/flight-to-2027/vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Beat-Synced A+B Cinema Montage: B same-photo dark ambient wash + A crisp 3D-tilting film card + unblurred screen-blended 3D fireworks! -->
+  <div id="montage-backdrop" aria-hidden="true">
+    <div id="montage-bg-stack"></div>
+    <div class="montage-bg-scrim"></div>
+  </div>
+  <div id="photo-montage" aria-hidden="true">
+    <div class="montage-frame" id="montage-frame">
+      <div class="montage-window">
+        <div id="montage-stack"></div>
+        <div class="montage-grade"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live 3D Fireworks Stage (screen-blends crisp unblurred fireworks around & kissing the film card during montage!) -->
+  <main id="stage" aria-label="穿梭机多角度飞越烟花与 2027 实时舞台"></main>
+  <canvas id="montage-embers" aria-hidden="true"></canvas>
+  <div id="beat-pulse"></div>
+  <div class="cinema-vignette"></div>
+  <div id="montage-leak" aria-hidden="true"></div>
+  <div id="montage-bridge" aria-hidden="true"></div>
+
+  <div id="hud">
+    <div class="dedication" aria-hidden="true">为王玉婷准备的</div>
+    <button id="music-prompt" type="button" class="music-prompt">点击开启音乐</button>
+
+    <div id="gesture-guide" aria-hidden="true">
+      <span>食指 转向</span>
+      <span>捏合 连射</span>
+      <span>握拳松开 齐射</span>
+    </div>
+
+    <div class="subtitle-wrap" id="subtitle-wrap">
+      <div class="sub-cn" id="sub-cn">跨年的烟火</div>
+      <div class="sub-en" id="sub-en">New Year's fireworks</div>
+    </div>
+
+    <div id="status-toast"></div>
+
+    <nav class="mini-dock" aria-label="互动控制">
+      <button id="btn-mode" class="pill-btn" type="button" title="切换巡航 / 自由飞 (V)">巡航</button>
+      <button id="btn-salvo" class="pill-btn" type="button" title="齐射烟花 (F)">齐射</button>
+      <button id="btn-2027" class="pill-btn" type="button" title="绽放 2027 (2)">2027</button>
+      <button id="btn-photos" class="pill-btn" type="button" title="替换本地照片">换照片</button>
+      <input id="inp-photos" type="file" accept="image/*" multiple hidden />
+      <button id="btn-gesture" class="pill-btn" type="button" title="摄像头手势控制 (G)">手势</button>
+      <button id="btn-mute" class="pill-btn" type="button" title="开启或静音音乐 (M)">静音</button>
+      <button id="btn-pure" class="pill-btn" type="button" title="隐藏界面 (H)">隐藏</button>
+    </nav>
+  </div>
+
+  <div id="gesture-pip">
+    <div class="gesture-view">
+      <video id="gesture-video" playsinline muted></video>
+      <canvas id="gesture-canvas" width="160" height="110"></canvas>
+    </div>
+    <div id="gesture-badge">等待识别手掌</div>
+  </div>
+
+  <div id="pure-controls">
+    <button id="btn-pip-pure" class="pill-btn" type="button" title="沉浸模式下开关手势小框 (P)">手势框 (P)</button>
+    <button id="hud-restore" class="pill-btn" type="button">显示控制 (H)</button>
+  </div>
+  <a id="author-credit" class="author-credit" href="https://v.douyin.com/0xs1NcfouF0/" target="_blank" rel="noopener noreferrer" title="原作者抖音主页">by 吮指原味小p</a>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

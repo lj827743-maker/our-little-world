@@ -1,0 +1,843 @@
+/*
+ * SPDX-License-Identifier: CC-BY-NC-SA-4.0
+ * Project: 2027 跨年烟火大会 (flight-to-2027)
+ * Author: 吮指原味小p (cccwinp) — https://v.douyin.com/0xs1NcfouF0/
+ * Repo: https://github.com/cccwinp/flight-to-2027
+ * Non-commercial use only. Keep author attribution & LICENSE notice intact.
+ */
+:root {
+  --bg: #010205;
+  --gold: #ffe0a3;
+  --gold-dim: rgba(255, 224, 163, 0.56);
+  --ivory: #fffaf0;
+  --serif: "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  --mono: "JetBrains Mono", "Cascadia Code", "Consolas", monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ivory);
+  font-family: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  user-select: none;
+  touch-action: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 3;
+  contain: strict;
+  transition: opacity 0.45s ease, filter 0.45s ease;
+}
+
+#stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+/* A+B Cinema Fusion during montage: keep 3D fireworks RAZOR-SHARP (ZERO blur!) & screen-blend them over the
+   same-photo dark ambient wash OUTSIDE the solid rounded film card, with zero washout bleeding onto the photo! */
+body.montage-mode #stage {
+  mix-blend-mode: screen;
+  opacity: 0.92;
+  filter: contrast(1.10) saturate(1.24);
+  pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse 25% 46% at 50% 48%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.50) 78%, #000 100%);
+  mask-image: radial-gradient(ellipse 25% 46% at 50% 48%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, 0.50) 78%, #000 100%);
+}
+
+/* Silent Auto-FPS Tiers (activated ONLY when a real device drops sustained FPS — fast GPUs stay 100% MAX cinema!) */
+body.perf-tier-2.montage-mode #stage {
+  opacity: 0.78;
+}
+body.perf-tier-3.montage-mode #stage {
+  opacity: 0.65;
+  filter: none;
+}
+body.perf-tier-3 #gesture-pip,
+body.perf-tier-3 #gesture-guide {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(6, 8, 15, 0.88);
+}
+
+/* ======================== A+B CINEMA FUSION PHOTO MONTAGE ======================== */
+/* Layer B: Same-photo ultra-dark atmospheric blurred fill -> kills harsh color clash with bright daylight portraits! */
+#montage-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  background: #020308;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#montage-backdrop.active {
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
+#montage-bg-stack {
+  position: absolute;
+  inset: -48px;
+}
+
+.montage-bg-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 35%;
+  transform: scale(1.14);
+  filter: blur(36px) brightness(0.28) saturate(1.18) contrast(1.08);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease;
+}
+
+.montage-bg-img.is-current {
+  opacity: 1;
+  visibility: visible;
+}
+
+.montage-bg-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 3, 9, 0.24);
+  pointer-events: none;
+}
+
+/* Layer A: Crisp editorial dark-glass film card with delicate warm hairline border & beat-synced 3D tilt! */
+#photo-montage {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 24px;
+  background: transparent;
+  perspective: 1150px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#photo-montage.active {
+  opacity: 1;
+  transition: opacity 0.08s ease;
+}
+
+.montage-frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  height: min(68vh, 52vw);
+  width: auto;
+  max-width: 90vw;
+  max-height: 74vh;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(10, 11, 16, 0.95);
+  border: 1px solid rgba(255, 240, 212, 0.42);
+  box-shadow:
+    0 32px 86px rgba(0, 0, 0, 0.86),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+    0 0 42px rgba(255, 206, 128, 0.18);
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Automatically adapts editorial film card to 3:4 portrait when >=50% photos are portrait */
+@media (min-width: 761px) {
+  #photo-montage.is-portrait-set .montage-frame {
+    aspect-ratio: 3 / 4;
+    height: min(70vh, 92vw);
+  }
+}
+
+/* Subtle 3D tilt/sway animations synced to the 125.85 BPM beat cuts (tactile floating film prints!) */
+.card-tilt-c { animation: cardTiltC 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.card-tilt-l { animation: cardTiltL 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.card-tilt-r { animation: cardTiltR 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.card-tilt-punch { animation: cardTiltPunch 0.48s cubic-bezier(0.12, 1, 0.24, 1) forwards; }
+.card-tilt-final { animation: cardTiltFinal 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+@keyframes cardTiltC {
+  0% { transform: scale(0.95) translateY(8px) rotateX(4deg) rotateZ(0deg); }
+  100% { transform: scale(1.0) translateY(-2px) rotateX(0deg) rotateZ(0deg); }
+}
+@keyframes cardTiltL {
+  0% { transform: scale(0.95) translateX(-14px) rotateY(9deg) rotateZ(-2.8deg); }
+  100% { transform: scale(1.0) translateX(0px) rotateY(4.5deg) rotateZ(-1.6deg); }
+}
+@keyframes cardTiltR {
+  0% { transform: scale(0.95) translateX(14px) rotateY(-9deg) rotateZ(2.8deg); }
+  100% { transform: scale(1.0) translateX(0px) rotateY(-4.5deg) rotateZ(1.6deg); }
+}
+@keyframes cardTiltPunch {
+  0% { transform: scale(1.055) translateZ(16px) rotateX(-3deg) rotateZ(0.8deg); }
+  100% { transform: scale(1.0) translateZ(0px) rotateX(0deg) rotateZ(0deg); }
+}
+@keyframes cardTiltFinal {
+  0% { transform: scale(1.03) rotateZ(-0.4deg); filter: blur(0px); opacity: 1; }
+  45% { transform: scale(1.05) rotateZ(0deg); filter: blur(1px); opacity: 0.94; }
+  100% { transform: scale(1.26) translateZ(80px); filter: blur(14px); opacity: 0; }
+}
+
+.montage-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #07080d;
+}
+
+#montage-embers {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  z-index: 4;
+}
+
+#montage-stack {
+  position: absolute;
+  inset: 0;
+}
+
+/* Harmonized cinema film color-grade: solid rich contrast while taming harsh daylight highlights! */
+.montage-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 26%;
+  opacity: 0;
+  visibility: hidden;
+  filter: contrast(1.07) saturate(0.96) brightness(0.94) sepia(0.04);
+  transform-origin: 50% 26%;
+}
+
+.montage-img.is-current,
+.montage-img.is-exiting {
+  will-change: transform, filter, opacity;
+}
+
+.montage-img.is-current {
+  opacity: 1;
+  visibility: visible;
+  z-index: 2;
+}
+
+.montage-img.is-exiting {
+  visibility: visible;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.montage-grade {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 1px rgba(255, 248, 232, 0.30);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.montage-index {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(22px, env(safe-area-inset-right));
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.26em;
+  color: rgba(255, 224, 163, 0.78);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.92);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+  z-index: 7;
+}
+
+body.montage-mode .montage-index {
+  opacity: 1;
+}
+
+/* Crisp warm cinema shutter flash right on strong beat cuts */
+#montage-leak {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 48%, rgba(255, 244, 218, 0.42), rgba(255, 192, 114, 0.18) 54%, rgba(0, 0, 0, 0) 84%);
+}
+
+#montage-leak.flash {
+  animation: filmShutterFlash 0.16s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes filmShutterFlash {
+  0% { opacity: 0.56; }
+  100% { opacity: 0; }
+}
+
+/* Silky warm golden optical light-bloom bridge dissolving Photo #14 seamlessly into the rising 2027 finale! */
+#montage-bridge {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(255, 248, 228, 0.86) 0%,
+    rgba(255, 206, 130, 0.50) 36%,
+    rgba(255, 168, 86, 0.16) 66%,
+    rgba(0, 0, 0, 0) 92%
+  );
+}
+
+#montage-bridge.firing {
+  animation: montageTo2027Bridge 0.96s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes montageTo2027Bridge {
+  0% { opacity: 0; transform: scale(0.92); }
+  20% { opacity: 0.78; transform: scale(1.02); }
+  42% { opacity: 0.54; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.18); }
+}
+
+/* Razor-crisp GPU-fast beat-locked inner-photo cuts (slightly restrained brightness so skin tones never blow out!) */
+.cut-snapIn { animation: cutSnapIn 0.46s cubic-bezier(0.14, 1, 0.26, 1) forwards; }
+.cut-snapOut { animation: cutSnapOut 0.46s cubic-bezier(0.14, 1, 0.26, 1) forwards; }
+.cut-punchIn { animation: cutPunchIn 0.42s cubic-bezier(0.10, 1, 0.22, 1) forwards; }
+.cut-slideL { animation: cutSlideL 0.50s cubic-bezier(0.14, 1, 0.26, 1) forwards; }
+.cut-slideR { animation: cutSlideR 0.50s cubic-bezier(0.14, 1, 0.26, 1) forwards; }
+.cut-finalSnap { animation: cutFinalSnap 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+@keyframes cutSnapIn {
+  0% { transform: scale(1.12); filter: brightness(1.14) contrast(1.08) saturate(0.96) sepia(0.04); }
+  20% { filter: brightness(0.96) contrast(1.07) saturate(0.96) sepia(0.04); }
+  100% { transform: scale(1.02); filter: brightness(0.94) contrast(1.07) saturate(0.96) sepia(0.04); }
+}
+@keyframes cutSnapOut {
+  0% { transform: scale(1.005); filter: brightness(1.12) contrast(1.08) saturate(0.96) sepia(0.04); }
+  20% { filter: brightness(0.96) contrast(1.07) saturate(0.96) sepia(0.04); }
+  100% { transform: scale(1.08); filter: brightness(0.94) contrast(1.07) saturate(0.96) sepia(0.04); }
+}
+@keyframes cutPunchIn {
+  0% { transform: scale(1.14); filter: brightness(1.18) contrast(1.10) saturate(0.96) sepia(0.04); }
+  18% { filter: brightness(0.97) contrast(1.07) saturate(0.96) sepia(0.04); }
+  100% { transform: scale(1.02); filter: brightness(0.94) contrast(1.07) saturate(0.96) sepia(0.04); }
+}
+@keyframes cutSlideL {
+  0% { transform: scale(1.08) translateX(2.4%); filter: brightness(1.14) contrast(1.07) saturate(0.96) sepia(0.04); }
+  20% { filter: brightness(0.96) contrast(1.07) saturate(0.96) sepia(0.04); }
+  100% { transform: scale(1.05) translateX(-1.2%); filter: brightness(0.94) contrast(1.07) saturate(0.96) sepia(0.04); }
+}
+@keyframes cutSlideR {
+  0% { transform: scale(1.08) translateX(-2.4%); filter: brightness(1.14) contrast(1.07) saturate(0.96) sepia(0.04); }
+  20% { filter: brightness(0.96) contrast(1.07) saturate(0.96) sepia(0.04); }
+  100% { transform: scale(1.05) translateX(1.2%); filter: brightness(0.94) contrast(1.07) saturate(0.96) sepia(0.04); }
+}
+@keyframes cutFinalSnap {
+  0% { transform: scale(1.08); filter: brightness(1.08) contrast(1.07) saturate(0.96) sepia(0.04); opacity: 1; }
+  42% { transform: scale(1.04); filter: brightness(1.18) contrast(1.04) saturate(0.92) sepia(0.08); opacity: 1; }
+  100% { transform: scale(1.12); filter: brightness(1.55) saturate(0.82) sepia(0.14); opacity: 0; }
+}
+
+/* Deep, wide global full-viewport dark lens vignette covering ALL 4 acts (flight, montage, finale!) */
+.cinema-vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    rgba(0, 0, 0, 0) 28%,
+    rgba(0, 0, 0, 0.34) 54%,
+    rgba(0, 0, 0, 0.72) 78%,
+    rgba(0, 0, 0, 0.96) 100%
+  );
+}
+
+/* Subtle golden optical beat-pulse vignette on heavy bass drops & warm nostalgic Vocal Slow-Mo glow! */
+#beat-pulse {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    rgba(255, 234, 184, 0.16) 0%,
+    rgba(255, 178, 86, 0.10) 56%,
+    rgba(255, 134, 52, 0.28) 100%
+  );
+  transition: opacity 0.16s ease-out;
+}
+
+body.slowmo-glow #beat-pulse {
+  opacity: 0.42 !important;
+  transition: opacity 0.65s ease;
+}
+
+.music-prompt {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  appearance: none;
+  border: 1px solid rgba(255, 224, 163, 0.55);
+  background: rgba(8, 10, 18, 0.84);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 198, 0.14), 0 0 28px rgba(255, 200, 110, 0.25);
+  color: #fff6e0;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  padding: 8px 20px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: opacity 0.45s ease, transform 0.3s ease, background 0.2s ease;
+}
+
+.music-prompt:hover {
+  background: rgba(255, 208, 128, 0.22);
+}
+
+.music-prompt.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(-8px);
+}
+
+/* Sleek translucent Chinese Hand-Gesture Conductor Guide Bar — shown ONLY when Hand Gesture mode is toggled ON! */
+#gesture-guide {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 163, 0.34);
+  background: rgba(6, 8, 15, 0.72);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 246, 226, 0.90);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.gesture-active #gesture-guide {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+body.pure-mode #hud {
+  opacity: 0;
+}
+
+.top-left {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: max(22px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.3em;
+  color: var(--gold-dim);
+}
+
+.telemetry {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: rgba(255, 244, 224, 0.45);
+}
+
+/* Reference-inspired refined bottom-center film subtitles — sits cleanly above bottom-right dock with zero overlap! */
+.subtitle-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: max(56px, calc(env(safe-area-inset-bottom) + 52px));
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.92), 0 0 24px rgba(0, 0, 0, 0.7);
+}
+
+.sub-cn {
+  font-family: var(--serif);
+  font-size: clamp(16px, 2vw, 21px);
+  letter-spacing: 0.24em;
+  color: rgba(255, 250, 240, 0.92);
+  margin-bottom: 4px;
+}
+
+.sub-en {
+  font-family: var(--serif);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  color: rgba(255, 232, 188, 0.62);
+}
+
+/* Compact translucent bottom-right pill bar (single-line nowrap!) */
+.mini-dock {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.pill-btn {
+  appearance: none;
+  white-space: nowrap;
+  border: 1px solid rgba(255, 224, 163, 0.24);
+  background: rgba(6, 8, 14, 0.78);
+  box-shadow: inset 0 1px 0 rgba(255, 232, 186, 0.10);
+  color: rgba(255, 248, 235, 0.88);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
+.pill-btn:hover {
+  border-color: rgba(255, 224, 163, 0.65);
+  background: rgba(255, 214, 138, 0.14);
+  color: #fff;
+}
+
+.pill-btn.active {
+  border-color: #ffe0a3;
+  background: rgba(255, 214, 138, 0.22);
+  color: #ffe8ba;
+}
+
+#pure-controls {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+body.pure-mode #pure-controls {
+  opacity: 0.65;
+  pointer-events: auto;
+}
+
+body.pure-mode #pure-controls:hover {
+  opacity: 1;
+}
+
+#btn-pip-pure {
+  display: none;
+}
+
+body.pure-mode.gesture-active #btn-pip-pure {
+  display: inline-block;
+}
+
+/* Subtle original author mark (visible normally; fades out cleanly in H pure/recording mode!) */
+.author-credit {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 12;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 246, 226, 0.34);
+  text-decoration: none;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+  transition: opacity 0.35s ease, color 0.25s ease;
+  pointer-events: auto;
+}
+
+body.pure-mode .author-credit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.author-credit:hover {
+  color: rgba(255, 232, 186, 0.88);
+}
+
+#status-toast {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 163, 0.26);
+  background: rgba(6, 8, 14, 0.72);
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--ivory);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+
+#status-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Optional Hand Gesture PIP (strict fixed dimensions -> ZERO height jitter when gesture status changes!) */
+#gesture-pip {
+  position: fixed;
+  right: 18px;
+  bottom: 62px;
+  z-index: 16;
+  width: 176px;
+  height: 146px;
+  padding: 7px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 224, 163, 0.32);
+  background: rgba(6, 8, 14, 0.74);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+#gesture-pip.active {
+  display: flex;
+}
+
+/* In H pure/immersive mode, hide gesture PIP by default so clean recordings stay uncluttered;
+   toggle back ON selectively via the subtle "手势框 (P)" button or P key! */
+body.pure-mode #gesture-pip.active {
+  display: none;
+}
+
+body.pure-mode.pure-pip-on #gesture-pip.active {
+  display: flex;
+}
+
+.gesture-view {
+  position: relative;
+  width: 160px;
+  height: 110px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: rgba(2, 3, 7, 0.90);
+}
+
+#gesture-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  opacity: 0.36;
+  display: block;
+}
+
+#gesture-canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: transparent;
+}
+
+#gesture-badge {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  line-height: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--gold);
+}
+
+@media (max-width: 760px) {
+  /* Relax horizontal vignette squeeze on narrow portrait phones so left `2` & right `7` stay bright! */
+  .cinema-vignette {
+    background: radial-gradient(
+      ellipse at 50% 48%,
+      rgba(0, 0, 0, 0) 48%,
+      rgba(0, 0, 0, 0.22) 74%,
+      rgba(0, 0, 0, 0.58) 92%,
+      rgba(0, 0, 0, 0.82) 100%
+    );
+  }
+  body.montage-mode #stage {
+    opacity: 0.88;
+    -webkit-mask-image: radial-gradient(ellipse 39% 36% at 50% 46%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.55) 80%, #000 100%);
+    mask-image: radial-gradient(ellipse 39% 36% at 50% 46%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, 0.55) 80%, #000 100%);
+  }
+  #photo-montage {
+    padding-bottom: 28px;
+  }
+  .montage-frame {
+    aspect-ratio: 2 / 3;
+    width: 78vw;
+    height: min(68vh, 117vw);
+    max-height: 70vh;
+    padding: 5px;
+    border-radius: 10px;
+  }
+  .montage-window,
+  .montage-grade {
+    border-radius: 6px;
+  }
+  .montage-index {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(12px, env(safe-area-inset-right));
+    font-size: 9px;
+  }
+  .top-left {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+  }
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+  }
+  .telemetry {
+    font-size: 9.5px;
+  }
+  .subtitle-wrap {
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+    width: 92vw;
+  }
+  .mini-dock {
+    left: 50%;
+    right: auto;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 5px;
+    width: 94vw;
+    max-width: 94vw;
+    overflow: visible;
+  }
+  .pill-btn {
+    font-size: 11px;
+    padding: 5px 9px;
+  }
+  #gesture-guide {
+    top: max(54px, calc(env(safe-area-inset-top) + 46px));
+    max-width: 94vw;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 10px;
+    border-radius: 14px;
+    font-size: 10.5px;
+    padding: 5px 12px;
+  }
+  #gesture-pip {
+    right: 10px;
+    bottom: 62px;
+    width: 136px;
+    height: 118px;
+  }
+  .author-credit {
+    left: max(12px, env(safe-area-inset-left));
+    bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px));
+    font-size: 10px;
+  }
+  .gesture-view {
+    width: 120px;
+    height: 84px;
+  }
+}
+
+/* Dedication line (encore derivative): quiet top-left note, hidden in pure mode */
+.dedication {
+  position: fixed;
+  top: calc(18px + env(safe-area-inset-top, 0px));
+  left: calc(20px + env(safe-area-inset-left, 0px));
+  font-family: var(--serif);
+  font-size: 13px;
+  letter-spacing: 0.42em;
+  color: rgba(255, 224, 163, 0.72);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  z-index: 20;
+}
+body.pure-mode .dedication { opacity: 0; }
+
+@media (max-width: 760px) {
+  .dedication {
+    top: calc(64px + env(safe-area-inset-top, 0px));
+    left: calc(14px + env(safe-area-inset-left, 0px));
+    font-size: 11px;
+    letter-spacing: 0.34em;
+  }
+}
